@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { updateExpense } from '../data/api';
-import { getCurrency } from '../domain/currencies';
+import { currencySymbol, getCurrency } from '../domain/currencies';
 import { toAppError } from '../domain/errors';
 import { amountProblem, formatMoney, minorToInput, parseAmount, toMinor } from '../domain/money';
 import { checkCustomSplit, equalSplit, Share } from '../domain/split';
@@ -39,7 +39,7 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
   const c = useColors();
   const { userId } = useAuth();
   const { enqueue, discard, items, online } = useSync();
-  const { data, loading, error: loadError, refresh } = useGroup(groupId);
+  const { data, loading, error: loadError, refresh } = useGroup(groupId, expenseId);
 
   const [title, setTitle] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -343,7 +343,7 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
                 }
                 return (
                   <View key={m.user_id} style={styles.exactRow}>
-                    <Avatar userId={m.user_id} name={m.profile?.display_name ?? '?'} size={32} />
+                    <Avatar userId={m.user_id} name={m.profile?.display_name ?? '?'} size={32} photo={m.profile?.avatar_url} />
                     <Text style={[type.body, { color: c.textPrimary, flex: 1 }]} numberOfLines={1}>{name}</Text>
                     <TextInput
                       value={exact[m.user_id] ?? ''}
@@ -501,7 +501,7 @@ function AmountInput({
           accessibilityHint={error || undefined}
           style={[styles.amountInput, tabular, { color: c.textPrimary }]}
         />
-        <Text style={[type.title2, { color: c.textSecondary, fontFamily: fonts.semibold }]}>{currency}</Text>
+        <Text style={[type.title2, { color: c.textSecondary, fontFamily: fonts.semibold }]}>{currencySymbol(currency)}</Text>
       </View>
       {error ? (
         <Text style={[type.footnote, styles.centerText, { color: c.danger }]} accessibilityRole="alert" accessibilityLiveRegion="polite">

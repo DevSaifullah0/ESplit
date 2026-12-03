@@ -102,7 +102,8 @@ select tests.eq((public.preview_invite((select token from inv))->>'name'), 'Trip
 select public.join_group((select token from inv));
 select public.join_group((select token from inv)); -- joining twice is harmless
 select tests.eq((select count(*) from public.group_members where status = 'active'), 2::bigint, 'bob joined once');
-select tests.expect_error($$select public.create_group_invite((select v from tests.ctx where k='g'))$$, 'INSUFFICIENT_PERMISSION', 'member cannot invite');
+select tests.eq((public.create_group_invite((select v from tests.ctx where k='g'))->>'token') is not null, true, 'member can create an invite');
+select tests.eq((select count(*) from public.group_invites), 0::bigint, 'member cannot list invite codes');
 select tests.expect_error($$select public.join_group('nope')$$, 'INVITE_INVALID', 'bad token');
 select tests.login('cccccccc-0000-0000-0000-000000000003');
 select public.join_group((select token from inv));
@@ -257,6 +258,51 @@ select public.archive_group((select v from tests.ctx where k='g2'));
 select tests.expect_error($$select public.create_expense((select v from tests.ctx where k='g2'), 'x', null, 10, 'JPY',
   'bbbbbbbb-0000-0000-0000-000000000002', current_date, '[{"user_id":"bbbbbbbb-0000-0000-0000-000000000002","share_minor":10}]',
   gen_random_uuid())$$, 'GROUP_ARCHIVED', 'archived group is read-only');
+
+\echo '--- phone numbers and contact matching'
+select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
+select public.set_my_phone('+92', '+923001234567');
+select tests.eq(public.get_my_phone()->>'phone_e164', '+923001234567', 'own phone saved');
+select tests.expect_error($$select public.set_my_phone('+92', '+44123456789')$$, 'INVALID_INPUT', 'number must start with its country code');
+select tests.expect_error($$select public.set_my_phone('+92', '03001234567')$$, 'INVALID_INPUT', 'number must be E.164');
+select tests.expect_error($$select * from private.profile_phones$$, '#42501', 'phone table not readable');
+select tests.login('bbbbbbbb-0000-0000-0000-000000000002');
+select tests.eq(public.get_my_phone(), null::jsonb, 'no phone saved yet');
+select tests.eq(public.match_contacts(array[encode(sha256(convert_to('+923001234567', 'UTF8')), 'hex'), 'ffff']),
+  array[encode(sha256(convert_to('+923001234567', 'UTF8')), 'hex')], 'contact on ESplit is matched');
+select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
+select tests.eq(cardinality(public.match_contacts(array[encode(sha256(convert_to('+923001234567', 'UTF8')), 'hex')])), 0, 'own number is not matched');
+select public.set_my_phone('+92', '');
+select tests.eq(public.get_my_phone(), null::jsonb, 'phone removed');
+select tests.login(null);
+select tests.expect_error($$select public.match_contacts(array['x'])$$, '#42501', 'anonymous cannot match contacts');
+select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
+
+\echo '--- group appearance (Bob is admin of g by now, Alice a member)'
+select tests.login('bbbbbbbb-0000-0000-0000-000000000002');
+select public.set_group_appearance((select v from tests.ctx where k='g'), 'ocean', '✈️',
+  (select v from tests.ctx where k='g') || '/11111111-2222-3333-4444-555555555555.jpg');
+select tests.eq((select color || ' ' || emoji from public.groups where id=(select v from tests.ctx where k='g')::uuid), 'ocean ✈️', 'admin sets colour and emoji');
+select tests.expect_error($$select public.set_group_appearance((select v from tests.ctx where k='g'), 'neon', null, null)$$, 'INVALID_INPUT', 'unknown colour rejected');
+select tests.expect_error($$select public.set_group_appearance((select v from tests.ctx where k='g'), null, null,
+  'aaaaaaaa-0000-0000-0000-000000000009/11111111-2222-3333-4444-555555555555.jpg')$$, 'INVALID_INPUT', 'photo must be in the group''s own folder');
+select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
+select tests.expect_error($$select public.set_group_appearance((select v from tests.ctx where k='g'), 'berry', null, null)$$, 'INSUFFICIENT_PERMISSION', 'member cannot change appearance');
+select tests.login('bbbbbbbb-0000-0000-0000-000000000002');
+select public.set_group_appearance((select v from tests.ctx where k='g'), null, '', null);
+select tests.eq((select coalesce(color, '') || coalesce(emoji, '') || coalesce(photo_path, '') from public.groups where id=(select v from tests.ctx where k='g')::uuid), '', 'appearance cleared');
+select tests.eq(private.photo_group_id('../x.jpg'), null::uuid, 'odd photo paths map to no group');
+
+\echo '--- profile photo'
+select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
+update public.profiles set avatar_path = 'aaaaaaaa-0000-0000-0000-000000000001/11111111-2222-3333-4444-555555555555.jpg'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select tests.eq((select avatar_path is not null from public.profiles where id='aaaaaaaa-0000-0000-0000-000000000001'), true, 'own photo path saved');
+select tests.expect_error($$update public.profiles set avatar_path = 'bbbbbbbb-0000-0000-0000-000000000002/11111111-2222-3333-4444-555555555555.jpg'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, '#23514', 'photo must be in your own folder');
+update public.profiles set avatar_path = null where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
 
 \echo '--- audit trail'
 select tests.eq((select count(*) > 5 from public.audit_events where group_id=(select v from tests.ctx where k='g')), true, 'audit events recorded');

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Launch screen: the fridge-board mark centred on the board colour. The
-     in-app splash (src/ui/Splash.tsx) draws the same image at the same size and
-     position so the hand-off to JavaScript is seamless. -->
+<!-- Launch screen: plain brand background, nothing else. The animated in-app
+     splash (src/ui/Splash.tsx) starts on this same colour, so the app appears
+     to open straight into the splash. -->
 <document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="21701" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
     <device id="retina6_12" orientation="portrait" appearance="light"/>
     <dependencies>
@@ -17,20 +17,7 @@
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <subviews>
-                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashMark" translatesAutoresizingMaskIntoConstraints="NO" id="Mk1-sp-001">
-                                <rect key="frame" x="148.5" y="378" width="96" height="96"/>
-                                <constraints>
-                                    <constraint firstAttribute="width" constant="96" id="Mk1-w"/>
-                                    <constraint firstAttribute="height" constant="96" id="Mk1-h"/>
-                                </constraints>
-                            </imageView>
-                        </subviews>
                         <color key="backgroundColor" name="LaunchBackground"/>
-                        <constraints>
-                            <constraint firstItem="Mk1-sp-001" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Mk1-cx"/>
-                            <constraint firstItem="Mk1-sp-001" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="Mk1-cy"/>
-                        </constraints>
                     </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -39,9 +26,8 @@
         </scene>
     </scenes>
     <resources>
-        <image name="SplashMark" width="96" height="96"/>
         <namedColor name="LaunchBackground">
-            <color red="0.949" green="0.953" blue="0.937" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+            <color red="0.063" green="0.239" blue="0.196" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
     </resources>
 </document>

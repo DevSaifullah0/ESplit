@@ -13,9 +13,10 @@ import { useAuth } from '../state/auth';
 import { uuid } from '../state/ids';
 import { invalidate } from '../state/invalidate';
 import { useResource } from '../state/useResource';
+import { GroupAvatar } from '../ui/GroupAvatar';
 import { Icon } from '../ui/Icon';
 import {
-  Banner, Body, Button, describeNet, EmptyState, ErrorState, IconButton, Loading, Row, Screen, Section, SectionHeader, TabScreen,
+  Approx, Banner, Body, Button, describeNet, EmptyState, ErrorState, IconButton, Loading, Row, Screen, Section, SectionHeader, TabScreen,
   TextField, toneColor,
 } from '../ui/components';
 import { SyncBanner } from '../ui/SyncBanner';
@@ -37,9 +38,7 @@ function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={`${g.name}${g.archived_at ? ', archived' : ''}. ${lines.map(l => l.text).join('. ')}`}
       style={[styles.card, shadows.sm, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow }]}>
-      <View style={[styles.badge, { backgroundColor: c.surfaceMuted }]}>
-        <Text style={[type.headline, { color: c.link }]}>{g.name.trim()[0]?.toUpperCase() ?? '?'}</Text>
-      </View>
+      <GroupAvatar group={g} size={44} />
       <View style={styles.cardText}>
         <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={1}>
           {g.name}
@@ -53,6 +52,9 @@ function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
           <Text key={i} style={[type.footnote, tabular, styles.right, { color: toneColor(c, l.tone), fontFamily: fonts.semibold }]}>
             {l.text}
           </Text>
+        ))}
+        {g.my_balances.filter(b => toMinor(b.net_minor) !== 0n).map(b => (
+          <Approx key={b.currency} minor={toMinor(b.net_minor)} currency={b.currency} style={styles.right} />
         ))}
       </View>
       <Icon name="chevron" color={c.textSecondary} size={18} />
@@ -388,7 +390,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: 76,
   },
-  badge: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   cardText: { flex: 1, gap: 2 },
   cardRight: { alignItems: 'flex-end', maxWidth: '45%' },
   search: {

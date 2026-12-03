@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DarkTheme, DefaultTheme, NavigationContainer, Theme, useNavigation } from '@react-navigation/native';
-import { createNativeStackNavigator, NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeBottomTabNavigator } from '@react-navigation/bottom-tabs/unstable';
 import { readEnv } from './src/config/env';
 import { initSupabase } from './src/data/supabase';
 import { AuthProvider, useAuth } from './src/state/auth';
+import { FxProvider } from './src/state/fx';
+import { useStartAction } from './src/state/startAction';
 import { SyncProvider } from './src/state/sync';
 import { FloatingTabBar } from './src/ui/TabBar';
 import { haptic } from './src/ui/haptics';
@@ -30,6 +32,7 @@ import { ExpenseScreen } from './src/screens/ExpenseScreen';
 import { SettlementsScreen, SettleUpScreen } from './src/screens/SettleScreens';
 import { GroupSettingsScreen, MembersScreen } from './src/screens/MembersScreens';
 import { ActivityScreen } from './src/screens/ActivityScreen';
+import { ContactsScreen } from './src/screens/ContactsScreen';
 import { CurrencyPickerScreen, ProfileScreen, SyncQueueScreen } from './src/screens/ProfileScreens';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -43,21 +46,19 @@ if (env) {
 
 const AddPlaceholder = () => null;
 
-// iOS uses the system tab bar, which is Liquid Glass on iOS 26. Add sits in the
-// separate glass circle (the system "search" slot) and opens a sheet instead of
-// becoming a tab. Android keeps the custom floating bar.
+// iOS uses the system tab bar, which is Liquid Glass on iOS 26. The middle
+// tab is Add: it opens the expense sheet and never becomes the selected tab.
+// Android keeps the custom floating bar.
 function GlassTabs({ onAdd }: { onAdd: () => void }) {
   const c = useColors();
   return (
     <NativeTab.Navigator screenOptions={{ tabBarActiveTintColor: c.link, overrideScrollViewContentInsetAdjustmentBehavior: false }}>
       <NativeTab.Screen name="Home" component={HomeScreen} options={{ title: 'Home', tabBarIcon: { type: 'sfSymbol', name: 'house.fill' } }} />
       <NativeTab.Screen name="Groups" component={GroupsScreen} options={{ title: 'Groups', tabBarIcon: { type: 'sfSymbol', name: 'person.2.fill' } }} />
-      <NativeTab.Screen name="Insights" component={InsightsScreen} options={{ title: 'Insights', tabBarIcon: { type: 'sfSymbol', name: 'chart.bar.fill' } }} />
-      <NativeTab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile', tabBarIcon: { type: 'sfSymbol', name: 'person.crop.circle.fill' } }} />
       <NativeTab.Screen
         name="Add"
         component={AddPlaceholder}
-        options={{ title: 'Add expense', tabBarLabel: 'Add', tabBarRole: 'search', tabBarSelectionEnabled: false, tabBarIcon: { type: 'sfSymbol', name: 'plus' } }}
+        options={{ title: 'Add expense', tabBarLabel: 'Add', tabBarSelectionEnabled: false, tabBarIcon: { type: 'sfSymbol', name: 'plus.circle.fill' } }}
         listeners={{
           tabPress: () => {
             haptic.tap();
@@ -65,19 +66,21 @@ function GlassTabs({ onAdd }: { onAdd: () => void }) {
           },
         }}
       />
+      <NativeTab.Screen name="Insights" component={InsightsScreen} options={{ title: 'Insights', tabBarIcon: { type: 'sfSymbol', name: 'chart.bar.fill' } }} />
+      <NativeTab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile', tabBarIcon: { type: 'sfSymbol', name: 'person.crop.circle.fill' } }} />
     </NativeTab.Navigator>
   );
 }
 
 function Tabs() {
-  const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const start = useStartAction();
   if (Platform.OS === 'ios') {
-    return <GlassTabs onAdd={() => nav.navigate('PickGroup', { action: 'expense' })} />;
+    return <GlassTabs onAdd={() => start('expense')} />;
   }
   return (
     <Tab.Navigator
       screenOptions={{ headerShown: false }}
-      tabBar={props => <FloatingTabBar {...props} onAdd={() => nav.navigate('PickGroup', { action: 'expense' })} />}>
+      tabBar={props => <FloatingTabBar {...props} onAdd={() => start('expense')} />}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Groups" component={GroupsScreen} />
       <Tab.Screen name="Add" component={AddPlaceholder} />
@@ -88,7 +91,7 @@ function Tabs() {
 }
 
 function RootNavigator() {
-  const { ready, session } = useAuth();
+  const { ready, session, recovering } = useAuth();
   const c = useColors();
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   useEffect(() => {
@@ -105,7 +108,7 @@ function RootNavigator() {
   const started = ready && prefsLoaded;
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      {started ? <Screens signedIn={!!session} /> : null}
+      {started ? <Screens signedIn={!!session && !recovering} /> : null}
       <Splash done={started} />
     </View>
   );
@@ -139,6 +142,7 @@ function Screens({ signedIn }: { signedIn: boolean }) {
           <Stack.Screen name="Expense" component={ExpenseScreen} options={{ title: 'Expense' }} />
           <Stack.Screen name="Settlements" component={SettlementsScreen} options={{ title: 'Settlements' }} />
           <Stack.Screen name="Members" component={MembersScreen} options={{ title: 'Members' }} />
+          <Stack.Screen name="Contacts" component={ContactsScreen} options={{ title: 'Add from contacts' }} />
           <Stack.Screen name="GroupSettings" component={GroupSettingsScreen} options={{ title: 'Group settings' }} />
           <Stack.Screen name="SyncQueue" component={SyncQueueScreen} options={{ title: 'Waiting to sync' }} />
           <Stack.Screen name="Activity" component={ActivityScreen} options={{ title: 'Activity' }} />
@@ -183,11 +187,13 @@ function Themed() {
         <ErrorBoundary>
           <AuthProvider>
             <SyncProvider>
-              <ToastProvider>
-                <NavigationContainer theme={navTheme}>
-                  <RootNavigator />
-                </NavigationContainer>
-              </ToastProvider>
+              <FxProvider>
+                <ToastProvider>
+                  <NavigationContainer theme={navTheme}>
+                    <RootNavigator />
+                  </NavigationContainer>
+                </ToastProvider>
+              </FxProvider>
             </SyncProvider>
           </AuthProvider>
         </ErrorBoundary>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { reverseSettlement } from '../data/api';
-import { getCurrency } from '../domain/currencies';
+import { currencySymbol, getCurrency } from '../domain/currencies';
 import { toAppError } from '../domain/errors';
 import { amountProblem, formatMoney, minorToInput, parseAmount, toMinor } from '../domain/money';
 import { applySettlement, suggestTransfers } from '../domain/settle';
@@ -9,9 +9,10 @@ import type { ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { uuid } from '../state/ids';
 import { invalidate } from '../state/invalidate';
+import { approx, useFx, useRateNote } from '../state/fx';
 import { useSync } from '../state/sync';
 import {
-  Amount, Banner, Body, Button, describeNet, EmptyState, ErrorState, Loading, Avatar, Row, Screen, Section, Tag, TextField, toneColor,
+  Amount, Approx, Banner, Body, Button, describeNet, EmptyState, ErrorState, Loading, Avatar, Row, Screen, Section, Tag, TextField, toneColor,
 } from '../ui/components';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
@@ -45,6 +46,8 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
     [data, currency],
   );
   const suggestions = useMemo(() => suggestTransfers(nets), [nets]);
+  const fx = useFx();
+  const rateNote = useRateNote(currency);
 
   useEffect(() => {
     if (route.params.amount) {
@@ -145,13 +148,18 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
 
       {suggestions.length ? (
         <Enter>
-          <Section title="Suggested payments" footer="The fewest payments that bring everyone to zero.">
+          <Section title="Suggested payments" footer={`The fewest payments that bring everyone to zero.${rateNote ? ` ${rateNote}` : ''}`}>
             {suggestions.map(s => (
               <Row
                 key={`${s.from_user_id}-${s.to_user_id}`}
                 title={`${nameOf(s.from_user_id)}${you(s.from_user_id)} pays ${nameOf(s.to_user_id)}${you(s.to_user_id)}`}
                 left={<Avatar userId={s.from_user_id} name={nameOf(s.from_user_id)} />}
-                right={<Text style={[type.callout, tabular, { color: c.textPrimary, fontFamily: fonts.semibold }]}>{formatMoney(s.amount_minor, currency)}</Text>}
+                right={
+                  <View style={styles.amountCol}>
+                    <Text style={[type.callout, tabular, { color: c.textPrimary, fontFamily: fonts.semibold }]}>{formatMoney(s.amount_minor, currency)}</Text>
+                    <Approx minor={s.amount_minor} currency={currency} />
+                  </View>
+                }
                 onPress={() => pick(s)}
                 accessibilityHint="Fills in this payment below"
               />
@@ -169,9 +177,13 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
         value={amountText}
         onChangeText={setAmountText}
         keyboardType={exponent === 0 ? 'number-pad' : 'decimal-pad'}
-        suffix={currency}
+        suffix={currencySymbol(currency)}
         error={amountError}
-        helper={debt !== undefined && amount && amount > debt ? `This is more than the ${formatMoney(debt, currency)} suggested; the difference will be owed back.` : undefined}
+        helper={
+          debt !== undefined && amount && amount > debt
+            ? `This is more than the ${formatMoney(debt, currency)} suggested; the difference will be owed back.`
+            : (amount && approx(amount, currency, fx)) || undefined
+        }
       />
 
       {preview ? (
@@ -206,7 +218,7 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
 
 function PersonPicker({ title, members, selected, onSelect, you }: {
   title: string;
-  members: { user_id: string; profile: { display_name: string } | null }[];
+  members: { user_id: string; profile: { display_name: string; avatar_url?: string | null } | null }[];
   selected: string | null;
   onSelect: (id: string) => void;
   you: string | null;
@@ -233,7 +245,7 @@ function PersonPicker({ title, members, selected, onSelect, you }: {
               accessibilityState={{ selected: on }}
               accessibilityLabel={name}
               style={[styles.person, { borderColor: on ? c.link : c.border, backgroundColor: on ? c.surface : 'transparent' }, on && { borderWidth: 2 }]}>
-              <Avatar userId={m.user_id} name={m.profile?.display_name ?? '?'} size={28} />
+              <Avatar userId={m.user_id} name={m.profile?.display_name ?? '?'} size={28} photo={m.profile?.avatar_url} />
               <Text style={[type.callout, { color: c.textPrimary, fontFamily: on ? fonts.semibold : fonts.regular }]} numberOfLines={1}>{name}</Text>
             </Tappable>
           );
@@ -336,6 +348,7 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
                 right={
                   <View style={styles.amountCol}>
                     <Amount minor={toMinor(s.amount_minor)} currency={s.currency} struck={isReversed} />
+                    {isReversed ? null : <Approx minor={toMinor(s.amount_minor)} currency={s.currency} />}
                     {isReversed ? <Tag label="Reversed" tone="muted" /> : isReversal ? <Tag label="Correction" tone="muted" /> : null}
                   </View>
                 }

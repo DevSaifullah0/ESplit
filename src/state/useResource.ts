@@ -15,12 +15,16 @@ export type Resource<T> = {
   refresh: () => Promise<void>;
 };
 
+/** Every screen shows its loading skeleton for at least this long when it opens. */
+export const MIN_SKELETON_MS = 1000;
+
 export function useResource<T>(key: string, fetcher: () => Promise<T>): Resource<T> {
   const { userId } = useAuth();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [held, setHeld] = useState(true);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
@@ -63,7 +67,15 @@ export function useResource<T>(key: string, fetcher: () => Promise<T>): Resource
     };
   }, [key, userId, refresh]);
 
+  // Data keeps loading underneath; only showing it waits. Refreshes and
+  // realtime updates later on never bring the skeleton back.
+  useEffect(() => {
+    setHeld(true);
+    const t = setTimeout(() => setHeld(false), MIN_SKELETON_MS);
+    return () => clearTimeout(t);
+  }, [key, userId]);
+
   useEffect(() => onInvalidate(prefix => key.startsWith(prefix) && refresh()), [key, refresh]);
 
-  return { data, error, loading, refreshing, refresh };
+  return held ? { data: null, error: null, loading: true, refreshing, refresh } : { data, error, loading, refreshing, refresh };
 }

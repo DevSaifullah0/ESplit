@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { CURRENCIES, getCurrency } from '../src/domain/currencies';
+import { CURRENCIES, currencySymbol, getCurrency } from '../src/domain/currencies';
 import { formatMinor, formatMoney, MAX_MINOR, minorToInput, parseAmount, toMinor } from '../src/domain/money';
 import { checkCustomSplit, equalSplit } from '../src/domain/split';
 import { applySettlement, suggestTransfers } from '../src/domain/settle';
@@ -87,13 +87,26 @@ describe('money', () => {
     expect(parseAmount('9999999999999.99', 2)).toBe(999999999999999n);
     expect(parseAmount('10000000000000.00', 2)).toBeNull();
   });
-  it('formats with grouping, exponent and code', () => {
+  it('formats with grouping, exponent and symbol', () => {
     expect(formatMinor(123450n, 2)).toBe('1,234.50');
     expect(formatMinor(-5n, 2)).toBe('-0.05');
     expect(formatMinor(1000n, 0)).toBe('1,000');
     expect(formatMinor(1n, 3)).toBe('0.001');
-    expect(formatMoney(123450n, 'PKR')).toBe('1,234.50 PKR');
+    expect(formatMoney(123450n, 'PKR')).toBe('Rs 1,234.50');
+    expect(formatMoney(123450n, 'USD')).toBe('$1,234.50');
+    expect(formatMoney(123450n, 'INR')).toBe('₹1,234.50');
+    expect(formatMoney(5000n, 'JPY')).toBe('¥5,000');
+    expect(formatMoney(-250n, 'EUR')).toBe('-€2.50');
+    expect(formatMoney(123450n, 'AED')).toBe('AED 1,234.50');
     expect(minorToInput(123450n, 2)).toBe('1234.50');
+  });
+  it('never gives two currencies the same symbol', () => {
+    const seen = new Map<string, string>();
+    for (const c of CURRENCIES) {
+      const sym = currencySymbol(c.code);
+      expect(seen.get(sym)).toBeUndefined();
+      seen.set(sym, c.code);
+    }
   });
   it('round-trips parse/format for every currency', () => {
     for (const c of CURRENCIES) {

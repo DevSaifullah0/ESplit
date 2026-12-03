@@ -12,8 +12,9 @@ import { useToast } from '../ui/Toast';
 import { useAuth } from '../state/auth';
 import { invalidate } from '../state/invalidate';
 import { useResource } from '../state/useResource';
-import { Banner, Body, Button, describeNet, ErrorState, Loading, Avatar, Row, Screen, Section, Tag, TextField } from '../ui/components';
+import { Banner, Button, describeNet, ErrorState, Loading, Avatar, Row, Screen, Section, Tag, TextField } from '../ui/components';
 import { space, type, useColors } from '../theme';
+import { GroupAppearance } from './GroupAppearance';
 import { CurrencyField } from './GroupsScreens';
 import { formatDay, useGroup } from './groupData';
 
@@ -175,7 +176,7 @@ export function MembersScreen({ navigation, route }: ScreenProps<'Members'>) {
               key={m.user_id}
               title={`${name}${m.user_id === userId ? ' (you)' : ''}`}
               subtitle={m.joined_at ? `Joined ${formatDay(m.joined_at)}` : undefined}
-              left={<Avatar userId={m.user_id} name={name} />}
+              left={<Avatar userId={m.user_id} name={name} photo={m.profile?.avatar_url} />}
               right={m.role === 'admin' ? <Tag label="Admin" tone="admin" /> : undefined}
               onPress={canManage ? () => manage(m) : undefined}
               chevron={canManage}
@@ -185,6 +186,10 @@ export function MembersScreen({ navigation, route }: ScreenProps<'Members'>) {
           );
         })}
       </Section>
+
+      {!archived ? (
+        <Button label="Add from contacts" icon="users" onPress={() => navigation.navigate('Contacts', { groupId })} />
+      ) : null}
 
       {amAdmin && !archived ? (
         <Section title="Invite people" footer="Anyone with an active code can join for 7 days. Revoke a code if it was shared by mistake.">
@@ -222,7 +227,17 @@ export function MembersScreen({ navigation, route }: ScreenProps<'Members'>) {
           </View>
         </Section>
       ) : !archived ? (
-        <Body secondary>Ask a group admin for an invite code to add someone.</Body>
+        <Section title="Invite people" footer="Anyone with the code can join for 7 days.">
+          <View style={{ padding: space.lg }}>
+            <Button
+              label="Share invite code"
+              kind="secondary"
+              icon="share"
+              busy={busy}
+              onPress={() => run(async () => { const inv = await createInvite(groupId); await shareInvite(inv.token); })}
+            />
+          </View>
+        </Section>
       ) : null}
 
       {departed.length ? (
@@ -285,6 +300,7 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
     <Screen>
       {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
       {!amAdmin ? <Banner icon="alert" text="Only group admins can change these settings." /> : null}
+      <GroupAppearance group={data.group} editable={editable} />
       <TextField label="Group name" value={name} onChangeText={setName} editable={editable} maxLength={100} error={editable ? nameError : null} />
       <TextField label="Description" value={description} onChangeText={setDescription} editable={editable} multiline maxLength={500} />
       <CurrencyField

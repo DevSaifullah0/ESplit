@@ -4,8 +4,14 @@ import { supabase } from '../data/supabase';
 import { invalidate } from '../state/invalidate';
 import { Resource, useResource } from '../state/useResource';
 
-export function useGroup(groupId: string): Resource<GroupBundle> {
-  return useResource(`group:${groupId}`, () => fetchGroupBundle(groupId));
+/**
+ * A group's data. Pass `expenseId` on screens about one expense: the bundle
+ * then includes it even when it's older than the first page of expenses.
+ */
+export function useGroup(groupId: string, expenseId?: string): Resource<GroupBundle> {
+  return useResource(expenseId ? `group:${groupId}:expense:${expenseId}` : `group:${groupId}`, () =>
+    fetchGroupBundle(groupId, expenseId),
+  );
 }
 
 /** Realtime is only a hint to refetch; the server fetch stays the source of truth. */

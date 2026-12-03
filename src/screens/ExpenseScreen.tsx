@@ -10,7 +10,7 @@ import { invalidate } from '../state/invalidate';
 import { useSync } from '../state/sync';
 import { Enter } from '../ui/Motion';
 import { useToast } from '../ui/Toast';
-import { Amount, Banner, Body, Button, ErrorState, Loading, Avatar, Row, Screen, Section, Tag } from '../ui/components';
+import { Amount, Approx, Banner, Body, Button, ErrorState, Loading, Avatar, Row, Screen, Section, Tag } from '../ui/components';
 import { space, tabular, type, useColors } from '../theme';
 import { formatDay, nameMap, useGroup } from './groupData';
 
@@ -19,7 +19,7 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
   const c = useColors();
   const { userId } = useAuth();
   const { online } = useSync();
-  const { data, loading, error, refresh } = useGroup(groupId);
+  const { data, loading, error, refresh } = useGroup(groupId, expenseId);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [voidKey] = useState(uuid);
@@ -33,7 +33,7 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
     return (
       <ErrorState
         title={data && !e ? 'Expense not available' : undefined}
-        message={data && !e ? "It may have been removed, or it's older than the latest 500 expenses shown for this group." : error?.userMessage ?? 'This expense could not be loaded.'}
+        message={data && !e ? "It may have been removed from this group." : error?.userMessage ?? 'This expense could not be loaded.'}
         onRetry={refresh}
         secondaryLabel="Go back"
         onSecondary={() => navigation.goBack()}
@@ -82,6 +82,7 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
       <Enter style={{ gap: space.sm }}>
         <Text style={[type.title, { color: c.textPrimary }, voided && { textDecorationLine: 'line-through' }]}>{e.title}</Text>
         <Amount minor={toMinor(e.amount_minor)} currency={e.currency} struck={voided} style={type.largeTitle} />
+        {voided ? null : <Approx minor={toMinor(e.amount_minor)} currency={e.currency} style={type.callout} />}
         <Body secondary>
           {formatDay(e.expense_date)}
           {e.version > 1 ? ' · edited' : ''}

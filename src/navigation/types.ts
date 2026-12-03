@@ -18,6 +18,8 @@ export type RootStackParamList = {
   SettleUp: { groupId: string; from?: string; to?: string; amount?: string };
   Settlements: { groupId: string };
   Members: { groupId: string };
+  /** Add people to a group from the phone's contacts. */
+  Contacts: { groupId: string };
   GroupSettings: { groupId: string; pickedCurrency?: string };
   CurrencyPicker: { selected: string; returnTo: CurrencyTarget; groupId?: string };
   SyncQueue: undefined;

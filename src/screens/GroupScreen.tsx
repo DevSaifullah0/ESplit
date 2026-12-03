@@ -1,14 +1,18 @@
 import React, { useLayoutEffect, useMemo } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { fetchGroupExpenses } from '../data/api';
 import { formatMoney, toMinor } from '../domain/money';
 import type { ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
+import { useRateNote } from '../state/fx';
+import { usePager } from '../state/usePager';
 import { useSync } from '../state/sync';
+import { GroupAvatar } from '../ui/GroupAvatar';
 import { Icon } from '../ui/Icon';
 import { Enter } from '../ui/Motion';
 import {
-  Amount, Avatar, AvatarStack, BalanceRail, Banner, Body, Button, describeNet, EmptyState, ErrorState, GradientCard, Loading,
-  RailLegend, Row, Screen, Section, Tag,
+  Amount, Approx, Avatar, AvatarStack, BalanceRail, Banner, Button, describeNet, EmptyState, ErrorState, GradientCard, Loading,
+  LoadMore, RailLegend, Row, Screen, Section, Tag,
 } from '../ui/components';
 import { SyncBanner } from '../ui/SyncBanner';
 import { fonts, minTouch, space, tabular, type, useColors } from '../theme';
@@ -55,11 +59,25 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       .map(m => ({ m, net: nets.get(m.user_id) ?? 0n }))
       .sort((a, b) => (a.m.user_id === userId ? -1 : b.m.user_id === userId ? 1 : a.net > b.net ? -1 : a.net < b.net ? 1 : 0));
     const maxAbs = rails.reduce((mx, r) => (r.net < 0n ? -r.net : r.net) > mx ? (r.net < 0n ? -r.net : r.net) : mx, 0n);
-    const mine = describeNet(nets.get(userId ?? '') ?? 0n, cur, true);
+    const myNet = nets.get(userId ?? '') ?? 0n;
+    const mine = describeNet(myNet, cur, true);
     const pending = items.filter(i => i.group_id === groupId);
-    const spent = data.expenses.filter(e => !e.deleted_at && e.currency === cur).reduce((a, e) => a + toMinor(e.amount_minor), 0n);
-    return { nameOf, cur, rails, maxAbs, mine, pending, spent };
+    // From every live expense's amount, not just the loaded page.
+    // (A group cached by an older app version has no expenseAmounts yet; use what it has.)
+    const amounts = data.expenseAmounts ?? data.expenses.filter(e => !e.deleted_at);
+    const spent = amounts.filter(e => e.currency === cur).reduce((a, e) => a + toMinor(e.amount_minor), 0n);
+    return { nameOf, cur, rails, maxAbs, myNet, mine, pending, spent };
   }, [data, items, userId, groupId]);
+  const rateNote = useRateNote(data?.group.base_currency ?? '');
+  const pager = usePager(
+    data?.expenses ?? null,
+    data?.moreExpenses ?? false,
+    async loaded => {
+      const page = await fetchGroupExpenses(groupId, loaded.length);
+      return { items: page.expenses, more: page.more };
+    },
+    groupId,
+  );
 
   if (loading && !data) {
     return <Loading label="Loading group" />;
@@ -76,14 +94,18 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     );
   }
 
-  const { group, expenses, settlements } = data;
+  const { group, settlements } = data;
+  const expenses = pager.items;
   const archived = !!group.archived_at;
   const pendingExpenses = view.pending.filter(i => i.operation === 'create_expense');
   const pendingPayments = view.pending.filter(i => i.operation === 'record_settlement');
   const activeCount = data.members.filter(m => m.status === 'active').length;
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.link} />}>
+    <Screen
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.link} />}
+      onScroll={pager.onScroll}
+      scrollEventThrottle={200}>
       <SyncBanner groupId={groupId} />
       {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
       {archived ? <Banner icon="alert" text="This group is archived. You can read it, but not add to it." /> : null}
@@ -91,10 +113,14 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       <Enter>
         <GradientCard>
           <View accessible accessibilityRole="summary" accessibilityLabel={`${view.mine.text}. ${activeCount} ${activeCount === 1 ? 'member' : 'members'}. ${formatMoney(view.spent, view.cur)} spent in total.`}>
-            <Text style={[type.label, { color: c.onHeroSecondary }]}>Your position</Text>
+            <View style={styles.heroTop}>
+              <Text style={[type.label, styles.flex, { color: c.onHeroSecondary }]}>Your position</Text>
+              <GroupAvatar group={group} size={40} />
+            </View>
             <Text style={[styles.heroText, { color: c.onHero }]} numberOfLines={2} adjustsFontSizeToFit>
               {view.mine.text}
             </Text>
+            {view.myNet !== 0n ? <Approx minor={view.myNet} currency={view.cur} color={c.onHeroSecondary} style={type.callout} /> : null}
             {group.description ? (
               <Text style={[type.footnote, { color: c.onHeroSecondary }]} numberOfLines={2}>
                 {group.description}
@@ -111,6 +137,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
               <View style={styles.spent}>
                 <Text style={[type.caption, { color: c.onHeroSecondary }]}>Total spent</Text>
                 <Text style={[type.headline, tabular, { color: c.onHero }]}>{formatMoney(view.spent, view.cur)}</Text>
+                {view.spent !== 0n ? <Approx minor={view.spent} currency={view.cur} color={c.onHeroSecondary} /> : null}
               </View>
             </View>
           </View>
@@ -129,7 +156,12 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       ) : null}
 
       <Enter index={2}>
-        <Section title="Balances" footer={pendingPayments.length ? `${pendingPayments.length === 1 ? '1 recorded payment is' : `${pendingPayments.length} recorded payments are`} waiting to sync and not in these balances yet.` : undefined}>
+        <Section
+          title="Balances"
+          footer={[
+            pendingPayments.length ? `${pendingPayments.length === 1 ? '1 recorded payment is' : `${pendingPayments.length} recorded payments are`} waiting to sync and not in these balances yet.` : null,
+            rateNote,
+          ].filter(Boolean).join(' ') || undefined}>
           {view.rails.map(r => (
             <BalanceRail
               key={r.m.user_id}
@@ -184,7 +216,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
             const voided = !!e.deleted_at;
             const payer = view.nameOf(e.paid_by);
             return (
-              <Enter key={e.id} index={i + 3}>
+              <Enter key={e.id} index={i < 25 ? i + 3 : 0}>
                 <Row
                   title={e.title}
                   titleStyle={voided ? styles.struck : undefined}
@@ -195,6 +227,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
                   right={
                     <View style={styles.amountCol}>
                       <Amount minor={toMinor(e.amount_minor)} currency={e.currency} struck={voided} />
+                      {voided ? null : <Approx minor={toMinor(e.amount_minor)} currency={e.currency} />}
                       {voided ? <Tag label="Deleted" tone="muted" /> : null}
                     </View>
                   }
@@ -204,7 +237,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           })}
         </Section>
       )}
-      {expenses.length >= 500 ? <Body secondary>Showing the latest 500 expenses.</Body> : null}
+      {expenses.length ? <LoadMore {...pager} label="expenses" /> : null}
     </Screen>
   );
 }
@@ -212,6 +245,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   actions: { flexDirection: 'row', gap: space.md },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   heroText: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, marginTop: space.xs },
   heroFoot: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.lg, paddingTop: space.lg, borderTopWidth: StyleSheet.hairlineWidth },
   spent: { alignItems: 'flex-end' },

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Window background while JavaScript loads: the split coin on deep emerald,
-     the same composition the in-app splash (src/ui/Splash.tsx) starts from. -->
+<!-- Window background while JavaScript loads: plain deep emerald, the colour the
+     animated in-app splash (src/ui/Splash.tsx) starts on. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/board" />
-    <item android:gravity="center" android:width="96dp" android:height="96dp" android:drawable="@drawable/splash_mark" />
 </layer-list>

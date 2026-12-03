@@ -6,7 +6,7 @@ export type IconName =
   | 'plus' | 'chevron' | 'users' | 'list' | 'person' | 'offline' | 'alert'
   | 'check' | 'share' | 'close' | 'retry' | 'settings' | 'swap' | 'trash' | 'edit' | 'link'
   | 'home' | 'chart' | 'search' | 'sun' | 'moon' | 'device' | 'arrowUp' | 'arrowDown' | 'clock' | 'logout'
-  | 'wallet' | 'calendar' | 'cloud' | 'eye' | 'eyeOff' | 'mail' | 'lock' | 'back';
+  | 'wallet' | 'calendar' | 'cloud' | 'eye' | 'eyeOff' | 'mail' | 'lock' | 'back' | 'camera';
 
 const paths: Record<IconName, React.ReactNode> = {
   home: <Path d="M3.5 10.5L12 3.5l8.5 7M5.5 9v11h13V9M10 20v-6h4v6" />,
@@ -77,6 +77,12 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   swap: <Path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />,
   trash: <Path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10 10.5v6M14 10.5v6" />,
+  camera: (
+    <>
+      <Path d="M3.5 8.5A1.5 1.5 0 015 7h2.5l1.5-2.5h6L16.5 7H19a1.5 1.5 0 011.5 1.5V18A1.5 1.5 0 0119 19.5H5A1.5 1.5 0 013.5 18V8.5z" />
+      <Circle cx={12} cy={13} r={3.5} />
+    </>
+  ),
   edit: <Path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   link: <Path d="M10 14a4.5 4.5 0 006.4 0l3-3a4.5 4.5 0 00-6.4-6.4l-1 1M14 10a4.5 4.5 0 00-6.4 0l-3 3a4.5 4.5 0 006.4 6.4l1-1" />,
 };

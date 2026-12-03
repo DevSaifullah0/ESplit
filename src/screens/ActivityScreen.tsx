@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -6,8 +6,9 @@ import { ActivityEvent, fetchActivity } from '../data/api';
 import { formatMoney, toMinor } from '../domain/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../state/auth';
+import { usePager } from '../state/usePager';
 import { useResource } from '../state/useResource';
-import { Banner, EmptyState, ErrorState, Loading, Avatar, Row, Screen, Section } from '../ui/components';
+import { Banner, EmptyState, ErrorState, LoadMore, Loading, Avatar, Row, Screen, Section } from '../ui/components';
 import { Enter } from '../ui/Motion';
 import { SyncBanner } from '../ui/SyncBanner';
 import { useColors } from '../theme';
@@ -48,7 +49,19 @@ export function ActivityScreen() {
   const c = useColors();
   const { userId } = useAuth();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { data, error, loading, refreshing, refresh } = useResource('activity', fetchActivity);
+  const { data, error, loading, refreshing, refresh } = useResource('activity', () => fetchActivity());
+  // Names of people who only appear on older pages.
+  const [olderNames, setOlderNames] = useState<Record<string, string>>({});
+  const pager = usePager(
+    data?.events ?? null,
+    data?.more ?? false,
+    async loaded => {
+      const page = await fetchActivity(loaded[loaded.length - 1]);
+      setOlderNames(prev => ({ ...prev, ...page.names }));
+      return { items: page.events, more: page.more };
+    },
+    userId ?? '',
+  );
 
   if (loading && !data) {
     return <Loading label="Loading activity" />;
@@ -56,18 +69,21 @@ export function ActivityScreen() {
   if (!data) {
     return <ErrorState message={error?.userMessage ?? 'Activity could not be loaded.'} onRetry={refresh} secondaryLabel="Go back" onSecondary={() => nav.goBack()} />;
   }
-  const nameOf = (id: string) => (id === userId ? 'You' : data.names[id] ?? 'A former member');
+  const nameOf = (id: string) => (id === userId ? 'You' : data.names[id] ?? olderNames[id] ?? 'A former member');
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.link} />}>
+    <Screen
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.link} />}
+      onScroll={pager.onScroll}
+      scrollEventThrottle={200}>
       <SyncBanner />
       {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
-      {data.events.length === 0 ? (
+      {pager.items.length === 0 ? (
         <EmptyState icon="clock" title="Nothing here yet" body="Changes in your groups (new expenses, edits, payments, people joining) show up here." />
       ) : (
         <Section title="Recent">
-          {data.events.map((e, i) => (
-            <Enter key={e.id} index={i}>
+          {pager.items.map((e, i) => (
+            <Enter key={e.id} index={i < 30 ? i : 0}>
               <Row
                 title={describeEvent(e, nameOf)}
                 subtitle={`${e.group?.name ?? 'Group'} · ${formatDay(e.created_at)}`}
@@ -82,6 +98,7 @@ export function ActivityScreen() {
           ))}
         </Section>
       )}
+      <LoadMore {...pager} label="activity" />
     </Screen>
   );
 }

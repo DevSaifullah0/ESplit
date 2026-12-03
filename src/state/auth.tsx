@@ -20,7 +20,17 @@ type AuthState = {
   verifySignup: (email: string, code: string) => Promise<void>;
   resendSignup: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
-  resetPassword: (email: string, code: string, password: string) => Promise<void>;
+  /**
+   * Checks a password-reset code. On success Supabase signs the user in, but
+   * `recovering` stays true until a new password is set, so the app keeps them
+   * on the reset screens instead of opening the app.
+   */
+  verifyRecovery: (email: string, code: string) => Promise<void>;
+  setNewPassword: (password: string) => Promise<void>;
+  /** Abandons a reset after the code was accepted; ends that session on this device. */
+  cancelRecovery: () => Promise<void>;
+  /** A reset code was accepted and the new password isn't set yet. */
+  recovering: boolean;
   signOut: () => Promise<void>;
 };
 
@@ -58,6 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const signingOut = useRef(false);
   const userId = session?.user.id ?? null;
 
@@ -146,10 +157,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async requestPasswordReset(email) {
         await call(supabase().auth.resetPasswordForEmail(email.trim()));
       },
-      async resetPassword(email, code, password) {
-        const auth = supabase().auth;
-        await call(auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' }));
-        await call(auth.updateUser({ password }));
+      recovering,
+      async verifyRecovery(email, code) {
+        // Set first: verifying signs the user in, and the navigator must not switch to the app yet.
+        setRecovering(true);
+        try {
+          await call(supabase().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' }));
+        } catch (e) {
+          setRecovering(false);
+          throw e;
+        }
+      },
+      async setNewPassword(password) {
+        await call(supabase().auth.updateUser({ password }));
+        setRecovering(false);
+      },
+      async cancelRecovery() {
+        signingOut.current = true;
+        try {
+          await supabase().auth.signOut({ scope: 'local' });
+        } finally {
+          signingOut.current = false;
+          setRecovering(false);
+        }
       },
       async signOut() {
         signingOut.current = true;
@@ -170,7 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
     }),
-    [ready, session, userId, profile, sessionExpired, refreshProfile],
+    [ready, session, userId, profile, sessionExpired, recovering, refreshProfile],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -10,6 +10,7 @@ import { AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } fro
 import { Banner, Button, TextField } from '../ui/components';
 import { easeOut, Reveal, useReducedMotion } from '../ui/Motion';
 import { LogoMark } from '../ui/Logo';
+import { useToast } from '../ui/Toast';
 import { brand, fonts, radius, space, type, useColors } from '../theme';
 
 const RESEND_SECONDS = 60;
@@ -361,16 +362,33 @@ export function VerifyScreen({ navigation, route }: ScreenProps<'Verify'>) {
 }
 
 export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
-  const { requestPasswordReset, resetPassword } = useAuth();
+  const { requestPasswordReset, verifyRecovery, setNewPassword, cancelRecovery } = useAuth();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
   const [code, setCode] = useState('');
+  const [failedCode, setFailedCode] = useState<string | null>(null);
   const [password, setPassword] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [confirm, setConfirm] = useState('');
+  const [confirmTouched, setConfirmTouched] = useState(false);
+  const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
   const [failures, setFailures] = useState(0);
   const cooldown = useCooldown();
   const { busy, error, run, setError } = useSubmit();
   const emailError = emailProblem(email);
+  // Leaving the screen (back button, swipe) after the code was accepted must
+  // not leave a half-finished reset signed in on this phone.
+  const recoveryOpen = useRef(false);
+  const cancelRef = useRef(cancelRecovery);
+  cancelRef.current = cancelRecovery;
+  useEffect(
+    () => () => {
+      if (recoveryOpen.current) {
+        cancelRef.current().catch(() => {});
+      }
+    },
+    [],
+  );
   const back = navigation.canGoBack() ? navigation.goBack : undefined;
   const send = () => {
     setEmailTouched(true);
@@ -419,33 +437,97 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
       </AuthScaffold>
     );
   }
-  const passwordError = password && password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : null;
-  return (
-    <AuthScaffold
-      key="code"
-      title="Enter your code"
-      badge="mail"
-      // Deliberately doesn't say whether the account exists.
-      subtitle={
-        <>
-          If an account exists for <Text style={{ fontFamily: fonts.semibold }}>{email.trim()}</Text>, a 6-digit code is on
-          its way.
-        </>
+  if (step === 'code') {
+    const verify = (value = code) => {
+      if (value.length !== 6) {
+        return;
       }
-      onBack={() => {
-        setError(null);
-        setCode('');
-        setStep('email');
-      }}
-      error={error}
-      footer={
+      run(
+        async () => {
+          await verifyRecovery(email, value);
+          recoveryOpen.current = true;
+          setStep('password');
+        },
+        () => {
+          setFailedCode(value);
+          setFailures(f => f + 1);
+        },
+      );
+    };
+    return (
+      <AuthScaffold
+        key="code"
+        title="Enter your code"
+        badge="mail"
+        // Deliberately doesn't say whether the account exists.
+        subtitle={
+          <>
+            If an account exists for <Text style={{ fontFamily: fonts.semibold }}>{email.trim()}</Text>, a 6-digit code is on
+            its way.
+          </>
+        }
+        onBack={() => {
+          setError(null);
+          setCode('');
+          setStep('email');
+        }}
+        error={error}>
+        <CodeInput
+          key="code"
+          label="Reset code"
+          value={code}
+          onChange={setCode}
+          onComplete={verify}
+          failures={failures}
+          invalid={!!error && code === failedCode}
+        />
         <SwitchLink
+          key="resend"
           lead="Didn't get it?"
           action={cooldown.left > 0 ? `Send a new code in ${mmss(cooldown.left)}` : 'Send a new code'}
           onPress={() => !busy && send()}
         />
-      }>
-      <CodeInput key="code" label="Reset code" value={code} onChange={setCode} failures={failures} invalid={!!error && code.length === 6} />
+        <Button key="submit" label="Continue" disabled={code.length !== 6} busy={busy} onPress={() => verify()} />
+      </AuthScaffold>
+    );
+  }
+  const longEnough = password.length >= MIN_PASSWORD;
+  const matches = confirm.length > 0 && confirm === password;
+  const save = () => {
+    setConfirmTouched(true);
+    if (!longEnough || !matches) {
+      return;
+    }
+    run(async () => {
+      // Cleared first: success opens the app, which unmounts this screen.
+      recoveryOpen.current = false;
+      try {
+        await setNewPassword(password);
+      } catch (e) {
+        recoveryOpen.current = true;
+        throw e;
+      }
+      toast('Password updated');
+    });
+  };
+  return (
+    <AuthScaffold
+      key="password"
+      title="Set a new password"
+      badge="lock"
+      subtitle="Choose a new password for your account. You'll stay signed in on this phone."
+      onBack={() => {
+        // The code already signed this phone in; leaving means ending that session.
+        recoveryOpen.current = false;
+        cancelRecovery().catch(() => {});
+        setError(null);
+        setCode('');
+        setPassword('');
+        setConfirm('');
+        setConfirmTouched(false);
+        setStep('email');
+      }}
+      error={error}>
       <TextField
         key="password"
         label="New password"
@@ -456,16 +538,30 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         autoCapitalize="none"
         autoComplete="new-password"
         textContentType="newPassword"
-        error={passwordError}
+        error={password && !longEnough ? `Use at least ${MIN_PASSWORD} characters.` : null}
       />
-      <PasswordChecks key="rules" rules={[{ label: `At least ${MIN_PASSWORD} characters`, met: password.length >= MIN_PASSWORD }]} />
-      <Button
-        key="submit"
-        label="Set new password"
-        disabled={code.length !== 6 || password.length < MIN_PASSWORD}
-        busy={busy}
-        onPress={() => run(() => resetPassword(email, code, password), () => setFailures(f => f + 1))}
+      <TextField
+        key="confirm"
+        label="Confirm new password"
+        icon="lock"
+        value={confirm}
+        onChangeText={setConfirm}
+        onBlur={() => setConfirmTouched(true)}
+        secureToggle
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        onSubmitEditing={save}
+        error={confirmTouched && confirm && !matches ? "Passwords don't match." : null}
       />
+      <PasswordChecks
+        key="rules"
+        rules={[
+          { label: `At least ${MIN_PASSWORD} characters`, met: longEnough },
+          { label: 'Both passwords match', met: longEnough && matches },
+        ]}
+      />
+      <Button key="submit" label="Set new password" disabled={!longEnough || !matches} busy={busy} onPress={save} />
     </AuthScaffold>
   );
 }

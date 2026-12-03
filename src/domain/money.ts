@@ -1,5 +1,5 @@
 // Money is always integer minor units held as bigint. Never use floats.
-import { getCurrency } from './currencies';
+import { currencySymbol, getCurrency } from './currencies';
 
 /** Largest amount the server accepts (fits exactly in a JS number / JSON). */
 export const MAX_MINOR = 999_999_999_999_999n;
@@ -32,9 +32,16 @@ export function formatMinor(minor: bigint, exponent: number): string {
   return `${neg ? '-' : ''}${whole}${frac}`;
 }
 
-/** Amount with its currency code, e.g. "1,234.50 USD". */
+/**
+ * Amount with its currency symbol, e.g. "$1,234.50", "Rs 1,234.50",
+ * "AED 1,234.50". Letter symbols get a space so they don't run into digits.
+ */
 export function formatMoney(minor: bigint, currency: string): string {
-  return `${formatMinor(minor, getCurrency(currency).exponent)} ${currency}`;
+  const neg = minor < 0n;
+  const amount = formatMinor(neg ? -minor : minor, getCurrency(currency).exponent);
+  const symbol = currencySymbol(currency);
+  const gap = /[A-Za-z]$/.test(symbol) ? ' ' : '';
+  return `${neg ? '-' : ''}${symbol}${gap}${amount}`;
 }
 
 /** Minor units -> plain input text without grouping, e.g. 123450n -> "1234.50". */

@@ -1,8 +1,10 @@
 // Dashboard: where you stand across every group, what to do next, and what
-// changed recently. Every figure comes from the server's balance RPC; amounts
-// in different currencies are never converted or added together.
+// changed recently. Every figure comes from the server's balance RPC. The
+// overall balance is shown in your own currency: balances in other currencies
+// are converted at the market rate for display (marked "≈"); the records and
+// payments themselves always stay in each group's currency.
 import React, { useMemo } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ReAnimated, { FadeIn } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,16 +13,19 @@ import { DEFAULT_CURRENCY } from '../domain/currencies';
 import { formatMoney, toMinor } from '../domain/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../state/auth';
+import { approx, toHome, useFx } from '../state/fx';
+import { useStartAction } from '../state/startAction';
 import { useResource } from '../state/useResource';
+import { GroupAvatar } from '../ui/GroupAvatar';
 import { Icon } from '../ui/Icon';
 import {
-  ActionTile, Avatar, Banner, Button, Card, describeNet, EmptyState, ErrorState, GradientCard, Loading, Row, Section,
+  ActionTile, Approx, Avatar, Banner, Button, Card, describeNet, EmptyState, ErrorState, GradientCard, Loading, Row, Section,
   SectionHeader, TabScreen, toneColor,
 } from '../ui/components';
 import { SyncBanner } from '../ui/SyncBanner';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
-import { fonts, radius, shadows, space, tabular, type, useColors } from '../theme';
+import { fonts, radius, space, tabular, type, useColors } from '../theme';
 import { describeEvent } from './ActivityScreen';
 import { Totals, totalsByCurrency } from '../domain/insights';
 import { formatDay } from './groupData';
@@ -33,13 +38,30 @@ function greeting(d = new Date()) {
 
 function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackCurrency: string }) {
   const c = useColors();
-  const main = totals.find(t => t.currency === fallbackCurrency && t.owed + t.owe > 0n) ?? totals[0] ?? {
-    currency: fallbackCurrency,
-    owed: 0n,
-    owe: 0n,
-  };
+  const fx = useFx();
+  // Everything in your own currency: other currencies are converted at the
+  // market rate (display only). Without a rate, fall back to showing each
+  // currency as recorded: your default first, then where money is owed.
+  const combined = useMemo(() => {
+    let owed = 0n;
+    let owe = 0n;
+    for (const t of totals) {
+      const a = toHome(t.owed, t.currency, fx);
+      const b = toHome(t.owe, t.currency, fx);
+      if (a === null || b === null) {
+        return null;
+      }
+      owed += a;
+      owe += b;
+    }
+    return { currency: fx.home, owed, owe };
+  }, [totals, fx]);
+  const converted = totals.filter(t => t.currency !== fx.home && t.owed + t.owe > 0n);
+  const main = combined ??
+    totals.find(t => t.currency === fallbackCurrency && t.owed + t.owe > 0n) ??
+    totals.find(t => t.owed + t.owe > 0n) ?? { currency: fallbackCurrency, owed: 0n, owe: 0n };
   const net = main.owed - main.owe;
-  const others = totals.filter(t => t !== main && t.owed - t.owe !== 0n);
+  const others = combined ? [] : totals.filter(t => t !== main && t.owed - t.owe !== 0n);
   const d = describeNet(net, main.currency, true);
   const headline = net === 0n ? formatMoney(0n, main.currency) : formatMoney(net < 0n ? -net : net, main.currency);
   return (
@@ -55,6 +77,7 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
           adjustsFontSizeToFit>
           {headline}
         </ReAnimated.Text>
+        {net !== 0n ? <Approx minor={net} currency={main.currency} color={c.onHeroSecondary} style={type.callout} /> : null}
         <Text style={[type.callout, { color: net > 0n ? c.heroOwed : net < 0n ? c.heroOwe : c.onHeroSecondary, fontFamily: fonts.semibold }]}>
           {net > 0n ? 'In your favour' : net < 0n ? 'You owe overall' : "You're all settled up"}
         </Text>
@@ -67,6 +90,7 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
             <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(main.owe, main.currency)}
             </Text>
+            {main.owe !== 0n ? <Approx minor={main.owe} currency={main.currency} color={c.onHeroSecondary} /> : null}
           </View>
           <View style={[styles.heroDivider, { backgroundColor: '#FFFFFF1F' }]} />
           <View style={styles.flex}>
@@ -77,16 +101,31 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
             <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(main.owed, main.currency)}
             </Text>
+            {main.owed !== 0n ? <Approx minor={main.owed} currency={main.currency} color={c.onHeroSecondary} /> : null}
           </View>
         </View>
       </View>
+      {combined && converted.length ? (
+        <Text style={[type.footnote, tabular, { color: c.onHeroSecondary }]}>
+          ≈ Includes{' '}
+          {converted
+            .map(t => {
+              const n = t.owed - t.owe;
+              return n === 0n ? formatMoney(t.owed, t.currency) : formatMoney(n < 0n ? -n : n, t.currency);
+            })
+            .join(', ')}{' '}
+          converted at today's rate
+        </Text>
+      ) : null}
       {others.length ? (
         <Text style={[type.footnote, tabular, { color: c.onHeroSecondary }]}>
           Also{' '}
           {others
             .map(t => {
               const n = t.owed - t.owe;
-              return n > 0n ? `${formatMoney(n, t.currency)} owed to you` : `${formatMoney(-n, t.currency)} you owe`;
+              const est = approx(n, t.currency, fx);
+              const amount = `${formatMoney(n > 0n ? n : -n, t.currency)}${est ? ` (${est})` : ''}`;
+              return n > 0n ? `${amount} owed to you` : `${amount} you owe`;
             })
             .join(' · ')}
         </Text>
@@ -95,7 +134,8 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
   );
 }
 
-function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
+/** One group as a full-width row: picture, name, where you stand. */
+function GroupRow({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
   const c = useColors();
   const lines = g.my_balances.length ? g.my_balances : [{ currency: g.base_currency, net_minor: 0 }];
   const first = describeNet(toMinor(lines[0].net_minor), lines[0].currency, true);
@@ -103,33 +143,37 @@ function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
   return (
     <Tappable
       onPress={onPress}
-      scaleTo={0.97}
+      scaleTo={0.98}
       accessibilityRole="button"
       accessibilityLabel={`${g.name}. ${lines.map(l => describeNet(toMinor(l.net_minor), l.currency, true).text).join('. ')}`}
-      style={[styles.groupCard, shadows.sm, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow }]}>
-      <View style={styles.groupTop}>
-        <View style={[styles.groupBadge, { backgroundColor: c.surfaceMuted }]}>
-          <Text style={[type.headline, { color: c.link }]}>{g.name.trim()[0]?.toUpperCase() ?? '?'}</Text>
-        </View>
-        <Icon name="chevron" color={c.textSecondary} size={16} />
-      </View>
-      <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={1}>
-        {g.name}
-      </Text>
-      <View style={styles.groupNet}>
-        <Icon name={first.tone === 'owe' ? 'arrowUp' : first.tone === 'owed' ? 'arrowDown' : 'check'} color={tone} size={14} />
-        <Text style={[type.footnote, tabular, styles.flex, { color: tone, fontFamily: fonts.semibold }]} numberOfLines={2}>
-          {first.text}
-          {lines.length > 1 ? ` +${lines.length - 1} more` : ''}
+      style={[styles.groupRow, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <GroupAvatar group={g} size={46} />
+      <View style={styles.groupText}>
+        <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={1}>
+          {g.name}
         </Text>
+        <View style={styles.groupNet}>
+          <Icon name={first.tone === 'owe' ? 'arrowUp' : first.tone === 'owed' ? 'arrowDown' : 'check'} color={tone} size={14} />
+          <Text style={[type.footnote, tabular, styles.flex, { color: tone, fontFamily: fonts.semibold }]} numberOfLines={1}>
+            {first.text}
+            {lines.length > 1 ? ` +${lines.length - 1} more` : ''}
+          </Text>
+        </View>
+        {toMinor(lines[0].net_minor) !== 0n ? <Approx minor={toMinor(lines[0].net_minor)} currency={lines[0].currency} /> : null}
       </View>
+      <Icon name="chevron" color={c.textSecondary} size={16} />
     </Tappable>
   );
 }
 
+/** Group rows this tall are shown before the list scrolls within itself. */
+const GROUP_ROW_H = 78;
+const GROUPS_VISIBLE = 4;
+
 export function HomeScreen() {
   const c = useColors();
   const nav = useNavigation<Nav>();
+  const start = useStartAction();
   const { profile, userId } = useAuth();
   const groupsRes = useResource('groups', fetchGroups);
   const activityRes = useResource('activity', fetchActivity);
@@ -157,7 +201,7 @@ export function HomeScreen() {
       title={firstName ?? 'Welcome'}
       right={
         <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Profile' } as never)} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
-          <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} />
+          <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} photo={profile?.avatar_url} />
         </Pressable>
       }
       refreshControl={<RefreshControl refreshing={groupsRes.refreshing} onRefresh={refresh} tintColor={c.link} />}>
@@ -171,8 +215,8 @@ export function HomeScreen() {
       <View style={styles.actions}>
         {(
           [
-            ['plus', 'Add expense', () => nav.navigate('PickGroup', { action: 'expense' })],
-            ['swap', 'Settle up', () => nav.navigate('PickGroup', { action: 'settle' })],
+            ['plus', 'Add expense', () => start('expense')],
+            ['swap', 'Settle up', () => start('settle')],
             ['users', 'New group', () => nav.navigate('CreateGroup')],
             ['link', 'Join', () => nav.navigate('JoinGroup')],
           ] as const
@@ -192,13 +236,20 @@ export function HomeScreen() {
       ) : (
         <View>
           <SectionHeader title="Your groups" action="See all" onAction={() => nav.navigate('Tabs', { screen: 'Groups' } as never)} />
-          <View style={styles.groupGrid}>
-            {active.slice(0, 4).map((g, i) => (
-              <Enter key={g.id} index={i + 3} style={styles.groupCell}>
-                <GroupCard g={g} onPress={() => nav.navigate('Group', { groupId: g.id, name: g.name })} />
+          {/* Every group, top to bottom. Past four, the list scrolls vertically in place. */}
+          <ScrollView
+            style={active.length > GROUPS_VISIBLE ? { maxHeight: GROUP_ROW_H * GROUPS_VISIBLE + space.sm * (GROUPS_VISIBLE - 1) + GROUP_ROW_H / 2 } : undefined}
+            contentContainerStyle={styles.groupList}
+            scrollEnabled={active.length > GROUPS_VISIBLE}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={active.length > GROUPS_VISIBLE}
+            accessibilityLabel="Your groups">
+            {active.map((g, i) => (
+              <Enter key={g.id} index={i < 6 ? i + 3 : 0}>
+                <GroupRow g={g} onPress={() => nav.navigate('Group', { groupId: g.id, name: g.name })} />
               </Enter>
             ))}
-          </View>
+          </ScrollView>
         </View>
       )}
 
@@ -235,10 +286,8 @@ const styles = StyleSheet.create({
   heroDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
   heroLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: 2 },
   actions: { flexDirection: 'row', gap: space.sm },
-  groupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  groupCell: { flexBasis: '47%', flexGrow: 1 },
-  groupCard: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.xs },
-  groupTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: space.sm },
-  groupBadge: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  groupList: { gap: space.sm },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: GROUP_ROW_H, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  groupText: { flex: 1, gap: 2 },
   groupNet: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
 });

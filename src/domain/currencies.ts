@@ -164,6 +164,26 @@ export const CURRENCIES: readonly Currency[] = [
 
 const BY_CODE = new Map(CURRENCIES.map(c => [c.code, c]));
 
+/**
+ * Display symbols for currencies with a well-known one. Where several
+ * currencies share a sign ($, kr, Rs), only the most common keeps the bare
+ * sign and the rest are prefixed (CA$, A$) so amounts are never ambiguous.
+ * Anything not listed is shown with its ISO code ("AED 1,234.50").
+ */
+const SYMBOLS: Readonly<Record<string, string>> = {
+  USD: '$', CAD: 'CA$', AUD: 'A$', NZD: 'NZ$', HKD: 'HK$', SGD: 'S$', MXN: 'MX$', TWD: 'NT$', BRL: 'R$',
+  EUR: '€', GBP: '£', JPY: '¥', CNY: 'CN¥', KRW: '₩', INR: '₹', PKR: 'Rs', BDT: '৳',
+  PHP: '₱', THB: '฿', VND: '₫', IDR: 'Rp', MYR: 'RM', ILS: '₪', TRY: '₺', RUB: '₽', UAH: '₴', NGN: '₦',
+  GHS: 'GH₵', KES: 'KSh', ZAR: 'R', EGP: 'E£', PLN: 'zł', CHF: 'CHF', KZT: '₸', MNT: '₮', GEL: '₾',
+  AZN: '₼', CRC: '₡', PYG: '₲', LAK: '₭', KHR: '៛',
+};
+
+/** "$" for USD, "Rs" for PKR, the ISO code when there's no clear symbol. */
+export function currencySymbol(code: string): string {
+  const c = code.toUpperCase();
+  return SYMBOLS[c] ?? c;
+}
+
 export function getCurrency(code: string): Currency {
   const c = BY_CODE.get(code.toUpperCase());
   if (!c) {

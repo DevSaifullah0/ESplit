@@ -1,28 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { updateProfile } from '../data/api';
-import { CURRENCIES, Currency, getCurrency } from '../domain/currencies';
+import { getMyPhone, removeAvatar, updateProfile, uploadAvatar } from '../data/api';
+import { CURRENCIES, Currency, currencySymbol, getCurrency } from '../domain/currencies';
 import { toAppError } from '../domain/errors';
 import { formatMoney, toMinor } from '../domain/money';
 import type { RootStackParamList, ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
+import { useResource } from '../state/useResource';
 import { useSync } from '../state/sync';
 import { useToast } from '../ui/Toast';
+import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
+import { pickPhoto } from '../ui/pickPhoto';
 import {
-  Avatar, Banner, Button, Card, EmptyState, Row, Screen, Section, SectionHeader, Segmented, TabScreen, Tag, TextField,
+  Avatar, Banner, Button, EmptyState, Row, Screen, Section, Segmented, Skeleton, TabScreen, Tag, TextField,
 } from '../ui/components';
 import { Lockup } from '../ui/Logo';
 import { Enter } from '../ui/Motion';
-import { minTouch, radius, space, ThemeMode, type, useColors, useTheme } from '../theme';
+import { PhoneForm } from '../ui/PhoneForm';
+import { fonts, minTouch, radius, space, ThemeMode, type, useColors, useTheme } from '../theme';
 import { formatDay } from './groupData';
 
 export function ProfileScreen() {
   const c = useColors();
   const { mode, setMode } = useTheme();
-  const { profile, userId, session, refreshProfile, signOut } = useAuth();
+  const { profile, userId, refreshProfile, signOut } = useAuth();
   const { items } = useSync();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
@@ -30,13 +34,15 @@ export function ProfileScreen() {
   const [name, setName] = useState(profile?.display_name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<null | 'name' | 'phone'>(null);
   const toast = useToast();
+  const phone = useResource('phone', getMyPhone);
 
   useEffect(() => setName(profile?.display_name ?? ''), [profile?.display_name]);
 
   const save = async (fields: { display_name?: string; default_currency?: string }, done: string) => {
     if (!userId || busy) {
-      return;
+      return false;
     }
     setBusy(true);
     setError(null);
@@ -44,8 +50,10 @@ export function ProfileScreen() {
       await updateProfile(userId, fields);
       await refreshProfile();
       toast(done);
+      return true;
     } catch (e) {
       setError(toAppError(e).userMessage);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -73,66 +81,108 @@ export function ProfileScreen() {
     );
   };
 
+  const phoneText = phone.data?.phone_e164 ?? null;
+  const toggle = (which: 'name' | 'phone') => {
+    haptic.tap();
+    setEditing(e => (e === which ? null : which));
+  };
+
   return (
     <TabScreen title="Profile">
-      {error ? <Banner icon="alert" tone="error" text={error} /> : null}
       <Enter>
-        <Card padded style={styles.idCard}>
-          <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={56} />
-          <View style={styles.flex}>
-            <Text style={[type.title2, { color: c.textPrimary }]} numberOfLines={1}>
-              {profile?.display_name ?? 'You'}
-            </Text>
-            <Text style={[type.footnote, { color: c.textSecondary }]} numberOfLines={1}>
-              {session?.user.email ?? ''}
-            </Text>
-          </View>
-        </Card>
+        <ProfileHeader />
+      </Enter>
+      {error ? <Banner icon="alert" tone="error" text={error} /> : null}
+
+      <Enter index={1}>
+        <Section title="Account" footer="Your name is shown to people in your groups. Your number is never shown; it only lets friends who have it find you.">
+          <Row
+            title="Name"
+            left={<Icon name="person" color={c.link} size={22} />}
+            right={<Value text={profile?.display_name ?? ''} />}
+            onPress={() => toggle('name')}
+            chevron={editing !== 'name'}
+            accessibilityLabel={`Name, ${profile?.display_name ?? ''}`}
+            accessibilityHint={editing === 'name' ? 'Closes the editor' : 'Edit your name'}
+          />
+          {editing === 'name' ? (
+            <View style={styles.editor}>
+              <TextField
+                label="Display name"
+                value={name}
+                onChangeText={setName}
+                maxLength={80}
+                autoFocus
+                error={!name.trim() && profile ? 'Enter a name.' : null}
+              />
+              <View style={styles.editorActions}>
+                <View style={styles.flex}>
+                  <Button label="Cancel" kind="secondary" onPress={() => { setName(profile?.display_name ?? ''); setEditing(null); }} />
+                </View>
+                <View style={styles.flex}>
+                  <Button
+                    label="Save"
+                    disabled={!name.trim() || name.trim() === profile?.display_name}
+                    busy={busy}
+                    onPress={() => save({ display_name: name.trim() }, 'Name saved').then(ok => ok && setEditing(null))}
+                  />
+                </View>
+              </View>
+            </View>
+          ) : null}
+          <Row
+            title="Phone number"
+            left={<Icon name="device" color={c.link} size={22} />}
+            right={phone.loading && !phone.data ? <Skeleton height={16} width={96} /> : <Value text={phoneText ?? 'Add'} muted={!phoneText} />}
+            onPress={() => toggle('phone')}
+            chevron={editing !== 'phone'}
+            accessibilityLabel={`Phone number, ${phoneText ?? 'not added'}`}
+            accessibilityHint={editing === 'phone' ? 'Closes the editor' : 'Add or change your number'}
+          />
+          {editing === 'phone' ? (
+            <View style={styles.editor}>
+              <PhoneForm
+                key={phoneText ?? 'none'}
+                initial={phone.data}
+                onSaved={p => {
+                  phone.refresh();
+                  setEditing(null);
+                  toast(p ? 'Phone number saved' : 'Phone number removed');
+                }}
+              />
+            </View>
+          ) : null}
+        </Section>
       </Enter>
 
-      <Enter index={1} style={styles.block}>
-        <SectionHeader title="Appearance" />
-        <Segmented<ThemeMode>
-          label="Appearance"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'system', label: 'System', icon: 'device' },
-            { value: 'light', label: 'Light', icon: 'sun' },
-            { value: 'dark', label: 'Dark', icon: 'moon' },
-          ]}
-        />
-      </Enter>
-
-      <Enter index={2} style={styles.block}>
-        <SectionHeader title="Your name" />
-        <TextField
-          label="Display name"
-          value={name}
-          onChangeText={setName}
-          maxLength={80}
-          helper="Shown to people in your groups."
-          error={!name.trim() && profile ? 'Enter a name.' : null}
-        />
-        <Button
-          label="Save name"
-          kind="secondary"
-          disabled={!name.trim() || name.trim() === profile?.display_name}
-          busy={busy}
-          onPress={() => save({ display_name: name.trim() }, 'Name saved')}
-        />
-      </Enter>
-
-      <Enter index={3}>
-        <Section title="Preferences" footer="Used as the starting currency when you create a group.">
+      <Enter index={2}>
+        <Section title="Preferences" footer="Your default currency is where new groups start, and what other currencies are estimated in.">
           <Row
             title="Default currency"
             left={<Icon name="wallet" color={c.link} size={22} />}
-            right={<Text style={[type.callout, { color: c.textSecondary }]}>{currency}</Text>}
+            right={<Value text={`${currency} · ${currencySymbol(currency)}`} />}
             onPress={() => nav.navigate('CurrencyPicker', { selected: currency, returnTo: 'Profile' })}
             chevron
             accessibilityLabel={`Default currency, ${getCurrency(currency).name}`}
           />
+          <View style={styles.editor}>
+            <Text style={[type.body, { color: c.textPrimary, fontFamily: fonts.medium }]}>Theme</Text>
+            <Segmented<ThemeMode>
+              label="Theme"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'system', label: 'System', icon: 'device' },
+                { value: 'light', label: 'Light', icon: 'sun' },
+                { value: 'dark', label: 'Dark', icon: 'moon' },
+              ]}
+            />
+          </View>
+        </Section>
+      </Enter>
+
+      <Enter index={3}>
+        <Section title="Sync and history">
           <Row
             title="Waiting to sync"
             left={<Icon name="cloud" color={c.link} size={22} />}
@@ -149,21 +199,175 @@ export function ProfileScreen() {
         </Section>
       </Enter>
 
-      <Button label="Sign out" kind="secondary" icon="logout" onPress={doSignOut} />
+      <Enter index={4}>
+        <Section footer="Deleting your account isn't available in the app yet.">
+          <Row
+            title="Sign out"
+            left={<Icon name="logout" color={c.danger} size={22} />}
+            titleStyle={{ color: c.danger }}
+            onPress={doSignOut}
+          />
+        </Section>
+      </Enter>
+
       <View style={styles.footer}>
         <Lockup size={22} />
         <Text style={[type.footnote, { color: c.textSecondary }]}>Split Smart. Live Better.</Text>
-        <Text style={[type.footnote, styles.center, { color: c.textSecondary }]}>Deleting your account isn't available in the app yet.</Text>
       </View>
     </TabScreen>
   );
 }
 
+/** A row's current value, on the right. */
+function Value({ text, muted }: { text: string; muted?: boolean }) {
+  const c = useColors();
+  return (
+    <Text style={[type.callout, styles.value, { color: muted ? c.link : c.textSecondary }, muted && { fontFamily: fonts.semibold }]} numberOfLines={1}>
+      {text}
+    </Text>
+  );
+}
+
+/** Your photo, name and email, centred. Tap the photo to add, change or remove it. */
+function ProfileHeader() {
+  const c = useColors();
+  const { profile, userId, session, refreshProfile } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hasPhoto = !!profile?.avatar_path;
+
+  const replace = async () => {
+    if (!userId) {
+      return;
+    }
+    setError(null);
+    const picked = await pickPhoto();
+    if (!picked) {
+      return;
+    }
+    if (!picked.ok) {
+      setError(picked.message);
+      return;
+    }
+    setBusy(true);
+    const old = profile?.avatar_path ?? null;
+    try {
+      const path = await uploadAvatar(userId, picked.base64);
+      try {
+        await updateProfile(userId, { avatar_path: path });
+      } catch (e) {
+        removeAvatar(path); // never attached, so don't leave it behind
+        throw e;
+      }
+      if (old) {
+        removeAvatar(old);
+      }
+      await refreshProfile();
+      toast('Profile photo updated');
+    } catch (e) {
+      setError(toAppError(e).userMessage);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    const old = profile?.avatar_path;
+    if (!userId || !old) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await updateProfile(userId, { avatar_path: null });
+      removeAvatar(old);
+      await refreshProfile();
+      toast('Profile photo removed');
+    } catch (e) {
+      setError(toAppError(e).userMessage);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onPhoto = () => {
+    if (busy) {
+      return;
+    }
+    haptic.tap();
+    if (!hasPhoto) {
+      replace();
+      return;
+    }
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['Choose a new photo', 'Remove photo', 'Cancel'], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        i => (i === 0 ? replace() : i === 1 ? remove() : undefined),
+      );
+    } else {
+      Alert.alert('Profile photo', undefined, [
+        { text: 'Choose a new photo', onPress: replace },
+        { text: 'Remove photo', style: 'destructive', onPress: remove },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    }
+  };
+
+  return (
+    <View style={styles.header}>
+      <Pressable
+        onPress={onPhoto}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={hasPhoto ? 'Profile photo' : 'Add a profile photo'}
+        accessibilityHint={hasPhoto ? 'Change or remove your photo' : 'Opens your photo library'}
+        accessibilityState={{ busy }}
+        style={({ pressed }) => [styles.photoWrap, { opacity: pressed ? 0.85 : 1 }]}>
+        <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={96} photo={profile?.avatar_url} />
+        {busy ? (
+          <View style={[StyleSheet.absoluteFill, styles.photoVeil]}>
+            <ActivityIndicator color="#FFFFFF" />
+          </View>
+        ) : null}
+        <View style={[styles.photoBadge, { backgroundColor: c.primary, borderColor: c.background }]}>
+          <Icon name="camera" color={c.onPrimary} size={16} />
+        </View>
+      </Pressable>
+      <View style={styles.headerText}>
+        <Text style={[type.title2, styles.center, { color: c.textPrimary }]} numberOfLines={1}>
+          {profile?.display_name ?? 'You'}
+        </Text>
+        <Text style={[type.footnote, styles.center, { color: c.textSecondary }]} numberOfLines={1}>
+          {session?.user.email ?? ''}
+        </Text>
+      </View>
+      {!hasPhoto && !busy ? (
+        <Pressable onPress={onPhoto} accessibilityRole="button" hitSlop={8} style={styles.addLink}>
+          <Text style={[type.callout, { color: c.link, fontFamily: fonts.semibold }]}>Add a photo</Text>
+        </Pressable>
+      ) : null}
+      {error ? (
+        <Text style={[type.footnote, styles.center, { color: c.danger }]} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  header: { alignItems: 'center', gap: space.md, paddingTop: space.sm, paddingBottom: space.xs },
+  headerText: { alignItems: 'center', gap: 2, alignSelf: 'stretch' },
+  photoWrap: { width: 96, height: 96 },
+  photoVeil: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000059', borderRadius: 48 },
+  photoBadge: { position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  addLink: { minHeight: 32, justifyContent: 'center' },
   center: { textAlign: 'center' },
-  idCard: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  block: { gap: space.md },
+  editor: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md },
+  editorActions: { flexDirection: 'row', gap: space.sm },
+  value: { flexShrink: 1, maxWidth: '58%', textAlign: 'right' },
   footer: { alignItems: 'center', gap: space.xs, paddingTop: space.lg },
 });
 

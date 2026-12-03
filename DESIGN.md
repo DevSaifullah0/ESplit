@@ -59,12 +59,31 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - The champagne and emerald pair fails colour-vision checks: ΔE 4.0 (deutan) in dark mode, measured with the dataviz palette validator. So the categories in `chart[]` are not used to tell series apart.
 - Currencies are never combined or converted. There is one currency filter, and a range filter of 3, 6 or 12 months.
 
+## Currency estimates (`src/state/fx.tsx`)
+- Amounts, balances and payments always stay in the group's currency. A viewer whose default currency differs sees a secondary `≈` line (`Approx`: caption, secondary colour) in their own currency, under the real figure, never instead of it.
+- Rates come from open.er-api.com (free, no key). The request sends only the viewer's currency code. Rates are refreshed at most hourly and cached in the kv table, so they also work offline. Screens that show estimates add one note naming the rate's date and saying that payments stay in the group currency.
+- With no rate available, nothing is shown.
+- Two places total across currencies, both labelled as estimates: the Home balance hero (sums in the viewer's currency, with a "≈ Includes … converted at today's rate" note; falls back to one line per currency without rates) and Insights (spending converted to the viewer's currency; currencies with no rate are left out and named in a banner). Amount inputs and payment screens show the currency's own symbol.
+
+## Group appearance (`src/ui/GroupAvatar.tsx`)
+- Every group has a picture: its photo, else its emoji, else its first letter in white, on a two-stop gradient squircle (corner radius 30% of size). The colour is one of eight palette keys (emerald, mint, ocean, indigo, berry, coral, amber, slate); groups without a chosen colour get a stable one from their id.
+- Admins change it in Group settings (`GroupAppearance`): add, change or remove a photo; pick a colour swatch; pick one of 16 emoji or "first letter". Each choice saves straight away. Photos are JPEG, at most 1024 px and 2 MB, kept in the private `group-photos` storage bucket and shown via short-lived signed links.
+- Sizes: 46 on Home rows, 44 in group lists, 40 in the group hero, 72 in the editor.
+
+## Profile photo
+- The Profile tab opens on a centred 96 pt photo (or the coloured initial) with a camera badge, then the name and email. Tapping it opens the photo library when there is no photo, or offers "Choose a new photo / Remove photo". Uses the same picker limits as group photos (`src/ui/pickPhoto.ts`).
+- Photos live in the private `avatars` bucket under the person's own folder and are visible only to people who share a group with them. `Avatar` takes an optional `photo` and falls back to the initial if the link fails; Home, members, the expense split list and settle-up pass it.
+
+## Lists and pagination
+- Group expenses load 25 at a time and Activity 30 at a time, the next page loading about a screen before the end. `LoadMore` sits at the foot: a spinner while loading, a retry after a failure (a failed page waits for a tap), and "Show more …" otherwise. Group totals are computed from every expense, not only the loaded pages.
+- Home lists every active group as full-width rows. Past four, the list scrolls vertically within its own frame (about four and a half rows tall, so the cut-off row hints at more).
+
 ## Motion
 - Durations are 180 to 300 ms, decelerating on entry and accelerating on exit.
 - Only `transform` and `opacity` are animated, using the native driver.
 - With reduced motion on, durations are 0 and scroll-to-index is not animated.
 - Brand surfaces share `src/ui/Motion.tsx`: `Reveal` (rise and fade, 460 ms, `bezier(0.16, 1, 0.3, 1)`, 55 ms stagger capped at six steps), `useReducedMotion` and `shake`. With reduced motion, `Reveal` fades in place without travelling.
-- Authored moments: the splash coin closes while a mint glow gathers behind it; the Welcome sheet lifts in under the brand copy; each onboarding page settles its example card first, then its copy, and the progress pill stretches to the current step.
+- Authored moments: the native launch screen is plain deep emerald, so the JS splash is the first branded frame. Its two coin halves spring in from either side with a tilt and close at the exact screen centre, two mint rings pulse out, a radial glow gathers, and the name rises in letter by letter with the tagline beneath; on exit the coin swells slightly as the layer dissolves; the Welcome sheet lifts in under the brand copy; each onboarding page settles its example card first, then its copy, and the progress pill stretches to the current step.
 - Product surfaces use Reanimated (UI thread) with shared tokens in `src/theme/motion.ts`:
   - Springs: `press` (tap response), `slide` (tab pill, segmented thumb), `settle`.
   - Durations: fast 160, base 260, enter 420, exit 180 ms.

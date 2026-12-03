@@ -1,7 +1,7 @@
-// Generates every shipping raster for the ESplit brand mark: app icons (iOS,
-// Android) and the launch-screen coin (iOS @1x-@3x, Android densities). The
-// mark is a coin split into two halves; src/ui/Logo.tsx draws the same
-// geometry in-app, and src/ui/Splash.tsx continues the launch screen.
+// Generates every shipping raster for the ESplit brand mark: the app icons
+// (iOS, Android). The mark is a coin split into two halves; src/ui/Logo.tsx
+// draws the same geometry in-app. Launch screens are a plain colour; the coin
+// first appears in the animated in-app splash (src/ui/Splash.tsx).
 //
 // Run from the repo root:  swift scripts/brand/make-assets.swift
 import AppKit
@@ -72,28 +72,10 @@ func render(_ px: Int, bg: Bool, shape: Shape, coin: CGFloat, to path: String, r
 // iOS app icon: single 1024 universal image, opaque, system applies the mask.
 render(1024, bg: true, shape: .square, coin: 520, to: "ios/ESplit/Images.xcassets/AppIcon.appiconset/AppIcon-1024.png", rule: true)
 
-// Launch coin: 96 x 96 pt on the deep emerald launch background (same in light and dark).
-for scale in [1, 2, 3] {
-  let suffix = scale == 1 ? "" : "@\(scale)x"
-  for name in ["light", "dark"] {
-    render(96 * scale, bg: false, shape: .none, coin: CGFloat(96 * scale),
-           to: "ios/ESplit/Images.xcassets/SplashMark.imageset/splash-\(name)\(suffix).png")
-  }
-}
-
 // Android launcher icons (legacy square + round).
 let densities: [(String, Int)] = [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]
 for (d, px) in densities {
   let base = "android/app/src/main/res/mipmap-\(d)"
   render(px, bg: true, shape: .rounded, coin: CGFloat(px) * 0.5, to: "\(base)/ic_launcher.png", rule: true)
   render(px, bg: true, shape: .circle, coin: CGFloat(px) * 0.46, to: "\(base)/ic_launcher_round.png", rule: true)
-}
-// Launch coin (96dp, pre-12 layer-list) and the Android 12+ splash icon
-// (288dp canvas; only the inner 192dp circle shows, so the coin is 96dp).
-let dpScale: [(String, CGFloat)] = [("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), ("xxxhdpi", 4)]
-for (d, f) in dpScale {
-  for dir in ["drawable-\(d)", "drawable-night-\(d)"] {
-    render(Int(96 * f), bg: false, shape: .none, coin: 96 * f, to: "android/app/src/main/res/\(dir)/splash_mark.png")
-    render(Int(288 * f), bg: false, shape: .none, coin: 96 * f, to: "android/app/src/main/res/\(dir)/splash_icon.png")
-  }
 }

@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -33,6 +34,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '../domain/money';
+import { useApprox } from '../state/fx';
 import {
   AVATAR_DEPARTED, avatarFor, Colors, fonts, minTouch, radius, shadows, space, springs, tabular, type, useColors, useTheme,
 } from '../theme';
@@ -237,27 +239,35 @@ export function Avatar({
   size = 36,
   departed,
   ring,
+  photo,
 }: {
   userId: string;
   name: string;
   size?: number;
   departed?: boolean;
+  /** Signed link to the person's photo; falls back to their initial. */
+  photo?: string | null;
   /** Outline colour, for avatars that overlap or sit on a track. */
   ring?: string;
 }) {
   const a = departed ? AVATAR_DEPARTED : avatarFor(userId);
+  const [broken, setBroken] = useState(false);
   return (
     <View
       style={[
         styles.center,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: a.bg },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: a.bg, overflow: 'hidden' },
         ring ? { borderWidth: 2, borderColor: ring } : null,
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
-      <Text style={{ color: a.fg, fontSize: size * 0.4, fontFamily: fonts.semibold }} allowFontScaling={false}>
-        {(name.trim()[0] ?? '?').toUpperCase()}
-      </Text>
+      {photo && !broken && !departed ? (
+        <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: size / 2 }} onError={() => setBroken(true)} />
+      ) : (
+        <Text style={{ color: a.fg, fontSize: size * 0.4, fontFamily: fonts.semibold }} allowFontScaling={false}>
+          {(name.trim()[0] ?? '?').toUpperCase()}
+        </Text>
+      )}
     </View>
   );
 }
@@ -331,7 +341,8 @@ export function BalanceRail({
   const reduce = useReducedMotion();
   const d = describeNet(net, currency, false);
   const frac = maxAbs === 0n ? 0 : Number((net * 1000n) / maxAbs) / 1000; // -1..1
-  const label = `${name}${you ? ' (you)' : ''}${departed ? ', left the group' : ''}: ${d.text}`;
+  const est = useApprox(net, currency);
+  const label = `${name}${you ? ' (you)' : ''}${departed ? ', left the group' : ''}: ${d.text}${net !== 0n && est ? `, about ${est.slice(2)}` : ''}`;
   // The bar grows out of the zero line and the avatar travels with its tip,
   // so the direction of each balance reads before the numbers do.
   const [w, setW] = useState(0);
@@ -353,7 +364,10 @@ export function BalanceRail({
           {name}
           {you ? <Text style={{ fontFamily: fonts.regular, color: c.textSecondary }}> (you)</Text> : null}
         </Text>
-        <Text style={[type.callout, tabular, { color: toneColor(c, d.tone), fontFamily: fonts.semibold }]}>{d.text}</Text>
+        <View style={styles.railAmount}>
+          <Text style={[type.callout, tabular, { color: toneColor(c, d.tone), fontFamily: fonts.semibold }]}>{d.text}</Text>
+          {net !== 0n ? <Approx minor={net} currency={currency} /> : null}
+        </View>
       </View>
       <View style={styles.railTrack} onLayout={e => setW(e.nativeEvent.layout.width)}>
         <View style={[styles.railLine, { backgroundColor: c.rail }]} />
@@ -389,6 +403,17 @@ export function RailLegend() {
       <Text style={[type.caption, { color: c.success }]}>gets back →</Text>
     </View>
   );
+}
+
+/** "≈" estimate of an amount in the viewer's currency; renders nothing when not needed. */
+export function Approx({ minor, currency, color, style }: { minor: bigint; currency: string; color?: string; style?: StyleProp<TextStyle> }) {
+  const c = useColors();
+  const text = useApprox(minor, currency);
+  return text ? (
+    <Text style={[type.caption, tabular, { color: color ?? c.textSecondary }, style]} numberOfLines={1}>
+      {text}
+    </Text>
+  ) : null;
 }
 
 export function Amount({ minor, currency, struck, style }: { minor: bigint; currency: string; struck?: boolean; style?: StyleProp<TextStyle> }) {
@@ -781,6 +806,42 @@ export function Skeleton({ height = 16, width = '100%', style }: { height?: numb
 }
 
 /** Content-shaped placeholder: a hero, a row of tiles and list rows, so nothing jumps when data lands. */
+/**
+ * Footer for a paged list: a spinner while the next page loads, a retry when
+ * it failed, and a "Show more" button (scrolling near the end also loads).
+ */
+export function LoadMore({
+  more,
+  loadingMore,
+  error,
+  loadMore,
+  label,
+}: {
+  more: boolean;
+  loadingMore: boolean;
+  error: { userMessage: string } | null;
+  loadMore: () => void;
+  label: string;
+}) {
+  const c = useColors();
+  if (loadingMore) {
+    return (
+      <View style={styles.loadMore} accessible accessibilityRole="progressbar" accessibilityLabel={`Loading more ${label}`}>
+        <ActivityIndicator color={c.link} />
+      </View>
+    );
+  }
+  if (error) {
+    return (
+      <View style={styles.loadMore}>
+        <Text style={[type.footnote, styles.loadMoreText, { color: c.textSecondary }]}>{error.userMessage}</Text>
+        <Button label="Try again" kind="plain" icon="retry" onPress={loadMore} />
+      </View>
+    );
+  }
+  return more ? <Button label={`Show more ${label}`} kind="plain" onPress={loadMore} /> : null;
+}
+
 export function Loading({ label = 'Loading' }: { label?: string }) {
   const c = useColors();
   const top = useSafeAreaInsets().top;
@@ -877,6 +938,7 @@ const styles = StyleSheet.create({
   row: { minHeight: minTouch + 12, paddingHorizontal: space.lg, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md },
   rowText: { flex: 1, gap: 2 },
   railRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
+  railAmount: { alignItems: 'flex-end' },
   railHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md, flexWrap: 'wrap' },
   railTrack: { height: 32, justifyContent: 'center' },
   railLine: { position: 'absolute', left: '4%', right: '4%', height: 4, borderRadius: 2 },
@@ -901,6 +963,8 @@ const styles = StyleSheet.create({
   tile: { flex: 1, minHeight: 92, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.md, alignItems: 'center', justifyContent: 'center', gap: space.sm },
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   iconButton: { minWidth: minTouch, minHeight: minTouch, alignItems: 'center', justifyContent: 'center' },
+  loadMore: { alignItems: 'center', gap: space.xs, paddingVertical: space.md },
+  loadMoreText: { textAlign: 'center' },
   fieldWrap: { gap: space.xs + 2 },
   field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, minHeight: 54 },
   fieldFocused: { borderWidth: 1.5 },

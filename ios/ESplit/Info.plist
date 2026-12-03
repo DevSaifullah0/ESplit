@@ -33,6 +33,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ESplit uses a photo you choose as a group's picture.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>ESplit shows which of your contacts are already on ESplit so you can invite them to a group. Your contacts aren't uploaded or stored.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
 	<key>RCTNewArchEnabled</key>
