@@ -1,0 +1,244 @@
+// Dashboard: where you stand across every group, what to do next, and what
+// changed recently. Every figure comes from the server's balance RPC; amounts
+// in different currencies are never converted or added together.
+import React, { useMemo } from 'react';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import ReAnimated, { FadeIn } from 'react-native-reanimated';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { fetchActivity, fetchGroups, GroupSummary } from '../data/api';
+import { DEFAULT_CURRENCY } from '../domain/currencies';
+import { formatMoney, toMinor } from '../domain/money';
+import type { RootStackParamList } from '../navigation/types';
+import { useAuth } from '../state/auth';
+import { useResource } from '../state/useResource';
+import { Icon } from '../ui/Icon';
+import {
+  ActionTile, Avatar, Banner, Button, Card, describeNet, EmptyState, ErrorState, GradientCard, Loading, Row, Section,
+  SectionHeader, TabScreen, toneColor,
+} from '../ui/components';
+import { SyncBanner } from '../ui/SyncBanner';
+import { Enter } from '../ui/Motion';
+import { Tappable } from '../ui/Tappable';
+import { fonts, radius, shadows, space, tabular, type, useColors } from '../theme';
+import { describeEvent } from './ActivityScreen';
+import { Totals, totalsByCurrency } from '../domain/insights';
+import { formatDay } from './groupData';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+function greeting(d = new Date()) {
+  const h = d.getHours();
+  return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackCurrency: string }) {
+  const c = useColors();
+  const main = totals.find(t => t.currency === fallbackCurrency && t.owed + t.owe > 0n) ?? totals[0] ?? {
+    currency: fallbackCurrency,
+    owed: 0n,
+    owe: 0n,
+  };
+  const net = main.owed - main.owe;
+  const others = totals.filter(t => t !== main && t.owed - t.owe !== 0n);
+  const d = describeNet(net, main.currency, true);
+  const headline = net === 0n ? formatMoney(0n, main.currency) : formatMoney(net < 0n ? -net : net, main.currency);
+  return (
+    <GradientCard>
+      <View accessible accessibilityLabel={`Overall balance. ${d.text}. You owe ${formatMoney(main.owe, main.currency)}. You're owed ${formatMoney(main.owed, main.currency)}.`}>
+        <Text style={[type.label, { color: c.onHeroSecondary }]}>Overall balance</Text>
+        {/* Keyed on the figure: a new balance fades in whole; no in-between amounts are ever shown. */}
+        <ReAnimated.Text
+          key={headline}
+          entering={FadeIn.duration(320)}
+          style={[styles.heroAmount, tabular, { color: c.onHero }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit>
+          {headline}
+        </ReAnimated.Text>
+        <Text style={[type.callout, { color: net > 0n ? c.heroOwed : net < 0n ? c.heroOwe : c.onHeroSecondary, fontFamily: fonts.semibold }]}>
+          {net > 0n ? 'In your favour' : net < 0n ? 'You owe overall' : "You're all settled up"}
+        </Text>
+        <View style={[styles.heroSplit, { borderTopColor: '#FFFFFF1F' }]}>
+          <View style={styles.flex}>
+            <View style={styles.heroLabel}>
+              <Icon name="arrowUp" color={c.heroOwe} size={16} />
+              <Text style={[type.caption, { color: c.onHeroSecondary }]}>You owe</Text>
+            </View>
+            <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(main.owe, main.currency)}
+            </Text>
+          </View>
+          <View style={[styles.heroDivider, { backgroundColor: '#FFFFFF1F' }]} />
+          <View style={styles.flex}>
+            <View style={styles.heroLabel}>
+              <Icon name="arrowDown" color={c.heroOwed} size={16} />
+              <Text style={[type.caption, { color: c.onHeroSecondary }]}>You're owed</Text>
+            </View>
+            <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(main.owed, main.currency)}
+            </Text>
+          </View>
+        </View>
+      </View>
+      {others.length ? (
+        <Text style={[type.footnote, tabular, { color: c.onHeroSecondary }]}>
+          Also{' '}
+          {others
+            .map(t => {
+              const n = t.owed - t.owe;
+              return n > 0n ? `${formatMoney(n, t.currency)} owed to you` : `${formatMoney(-n, t.currency)} you owe`;
+            })
+            .join(' · ')}
+        </Text>
+      ) : null}
+    </GradientCard>
+  );
+}
+
+function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
+  const c = useColors();
+  const lines = g.my_balances.length ? g.my_balances : [{ currency: g.base_currency, net_minor: 0 }];
+  const first = describeNet(toMinor(lines[0].net_minor), lines[0].currency, true);
+  const tone = toneColor(c, first.tone);
+  return (
+    <Tappable
+      onPress={onPress}
+      scaleTo={0.97}
+      accessibilityRole="button"
+      accessibilityLabel={`${g.name}. ${lines.map(l => describeNet(toMinor(l.net_minor), l.currency, true).text).join('. ')}`}
+      style={[styles.groupCard, shadows.sm, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow }]}>
+      <View style={styles.groupTop}>
+        <View style={[styles.groupBadge, { backgroundColor: c.surfaceMuted }]}>
+          <Text style={[type.headline, { color: c.link }]}>{g.name.trim()[0]?.toUpperCase() ?? '?'}</Text>
+        </View>
+        <Icon name="chevron" color={c.textSecondary} size={16} />
+      </View>
+      <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={1}>
+        {g.name}
+      </Text>
+      <View style={styles.groupNet}>
+        <Icon name={first.tone === 'owe' ? 'arrowUp' : first.tone === 'owed' ? 'arrowDown' : 'check'} color={tone} size={14} />
+        <Text style={[type.footnote, tabular, styles.flex, { color: tone, fontFamily: fonts.semibold }]} numberOfLines={2}>
+          {first.text}
+          {lines.length > 1 ? ` +${lines.length - 1} more` : ''}
+        </Text>
+      </View>
+    </Tappable>
+  );
+}
+
+export function HomeScreen() {
+  const c = useColors();
+  const nav = useNavigation<Nav>();
+  const { profile, userId } = useAuth();
+  const groupsRes = useResource('groups', fetchGroups);
+  const activityRes = useResource('activity', fetchActivity);
+  const groups = useMemo(() => groupsRes.data ?? [], [groupsRes.data]);
+  const active = groups.filter(g => !g.archived_at);
+  const totals = useMemo(() => totalsByCurrency(groups), [groups]);
+  const firstName = profile?.display_name?.trim().split(/\s+/)[0];
+
+  if (groupsRes.loading && !groupsRes.data) {
+    return <Loading label="Loading your balances" />;
+  }
+  if (groupsRes.error && !groupsRes.data) {
+    return <ErrorState message={groupsRes.error.userMessage} onRetry={groupsRes.refresh} />;
+  }
+
+  const refresh = async () => {
+    await Promise.all([groupsRes.refresh(), activityRes.refresh()]);
+  };
+  const events = activityRes.data?.events.slice(0, 4) ?? [];
+  const nameOf = (id: string) => (id === userId ? 'You' : activityRes.data?.names[id] ?? 'A former member');
+
+  return (
+    <TabScreen
+      eyebrow={greeting()}
+      title={firstName ?? 'Welcome'}
+      right={
+        <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Profile' } as never)} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
+          <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} />
+        </Pressable>
+      }
+      refreshControl={<RefreshControl refreshing={groupsRes.refreshing} onRefresh={refresh} tintColor={c.link} />}>
+      <SyncBanner />
+      {groupsRes.error ? <Banner icon="offline" text={`${groupsRes.error.userMessage} Showing saved data.`} /> : null}
+
+      <Enter>
+        <BalanceHero totals={totals} fallbackCurrency={profile?.default_currency ?? DEFAULT_CURRENCY} />
+      </Enter>
+
+      <View style={styles.actions}>
+        {(
+          [
+            ['plus', 'Add expense', () => nav.navigate('PickGroup', { action: 'expense' })],
+            ['swap', 'Settle up', () => nav.navigate('PickGroup', { action: 'settle' })],
+            ['users', 'New group', () => nav.navigate('CreateGroup')],
+            ['link', 'Join', () => nav.navigate('JoinGroup')],
+          ] as const
+        ).map(([icon, label, go], i) => (
+          <Enter key={label} index={i + 1} style={styles.flex}>
+            <ActionTile icon={icon} label={label} onPress={go} />
+          </Enter>
+        ))}
+      </View>
+
+      {active.length === 0 ? (
+        <Card padded>
+          <EmptyState title="Start your first group" body="Make a group for a trip, your flat or a dinner, then add what each person paid.">
+            <Button label="Create a group" icon="plus" onPress={() => nav.navigate('CreateGroup')} />
+          </EmptyState>
+        </Card>
+      ) : (
+        <View>
+          <SectionHeader title="Your groups" action="See all" onAction={() => nav.navigate('Tabs', { screen: 'Groups' } as never)} />
+          <View style={styles.groupGrid}>
+            {active.slice(0, 4).map((g, i) => (
+              <Enter key={g.id} index={i + 3} style={styles.groupCell}>
+                <GroupCard g={g} onPress={() => nav.navigate('Group', { groupId: g.id, name: g.name })} />
+              </Enter>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {events.length ? (
+        <Section title="Recent activity" action="See all" onAction={() => nav.navigate('Activity')}>
+          {events.map((e, i) => (
+            <Enter key={e.id} index={i + 5}>
+              <Row
+                title={describeEvent(e, nameOf)}
+                subtitle={`${e.group?.name ?? 'Group'} · ${formatDay(e.created_at)}`}
+                left={<Avatar userId={e.actor_user_id} name={nameOf(e.actor_user_id)} size={32} />}
+                onPress={() =>
+                  e.entity_type === 'expense'
+                    ? nav.navigate('Expense', { groupId: e.group_id, expenseId: e.entity_id })
+                    : nav.navigate('Group', { groupId: e.group_id, name: e.group?.name })
+                }
+              />
+            </Enter>
+          ))}
+        </Section>
+      ) : activityRes.error && active.length ? (
+        // Balances loaded but the activity feed didn't: say so instead of silently hiding it.
+        <Banner icon="alert" text="Recent activity couldn't be loaded." action="Retry" onAction={activityRes.refresh} />
+      ) : null}
+    </TabScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  pressed: { transform: [{ scale: 0.98 }] },
+  heroAmount: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 44, letterSpacing: -0.8, marginTop: space.xs },
+  heroSplit: { flexDirection: 'row', alignItems: 'center', marginTop: space.lg, paddingTop: space.lg, borderTopWidth: StyleSheet.hairlineWidth, gap: space.lg },
+  heroDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
+  heroLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: 2 },
+  actions: { flexDirection: 'row', gap: space.sm },
+  groupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  groupCell: { flexBasis: '47%', flexGrow: 1 },
+  groupCard: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.xs },
+  groupTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: space.sm },
+  groupBadge: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  groupNet: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+});

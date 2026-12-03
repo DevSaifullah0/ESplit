@@ -1,0 +1,355 @@
+// Building blocks for the sign-in, sign-up, verify and reset screens: a branded
+// scaffold (soft emerald wash, split-coin mark, large title), a six-cell code
+// input, and live password requirements. Everything reads theme tokens so
+// light and dark stay paired.
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputInstance, View } from 'react-native';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { brand, fonts, minTouch, radius, shadows, space, tabular, type, useColors, useTheme } from '../theme';
+import { Banner } from './components';
+import { Icon, IconName } from './Icon';
+import { LogoMark } from './Logo';
+import { easeOut, Reveal, shake, useReducedMotion } from './Motion';
+
+/** A soft mint light pooling from the top corner: the Welcome gradient, quietened for forms. */
+export function Wash() {
+  const { scheme } = useTheme();
+  const darkMode = scheme === 'dark';
+  return (
+    <Svg style={styles.wash} accessible={false} pointerEvents="none">
+      <Defs>
+        <RadialGradient id="a" cx="0.92" cy="0" r="0.85">
+          <Stop offset="0" stopColor={brand.mint} stopOpacity={darkMode ? 0.16 : 0.2} />
+          <Stop offset="1" stopColor={brand.mint} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="b" cx="0" cy="0.1" r="0.7">
+          <Stop offset="0" stopColor={brand.emerald} stopOpacity={darkMode ? 0.1 : 0.07} />
+          <Stop offset="1" stopColor={brand.emerald} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#a)" />
+      <Rect width="100%" height="100%" fill="url(#b)" />
+    </Svg>
+  );
+}
+
+function BackButton({ onPress }: { onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.back,
+        shadows.sm,
+        { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow },
+        pressed && styles.pressed,
+      ]}>
+      <Icon name="back" color={c.textPrimary} size={22} />
+    </Pressable>
+  );
+}
+
+/** Round tonal badge for screens about a message rather than the brand (verify, reset). */
+function Badge({ icon }: { icon: IconName }) {
+  const c = useColors();
+  return (
+    <View style={[styles.badge, shadows.md, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow }]}>
+      <Icon name={icon} color={c.secondary} size={30} />
+    </View>
+  );
+}
+
+export function AuthScaffold({
+  title,
+  subtitle,
+  onBack,
+  badge,
+  error,
+  notice,
+  footer,
+  children,
+}: {
+  title: string;
+  subtitle?: React.ReactNode;
+  onBack?: () => void;
+  /** Replaces the split coin with a message icon. */
+  badge?: IconName;
+  error?: string | null;
+  notice?: React.ReactNode;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const c = useColors();
+  const { scheme } = useTheme();
+  const items = React.Children.toArray(children);
+  return (
+    <View style={[styles.flex, { backgroundColor: c.background }]}>
+      <Wash />
+      <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.topBar}>{onBack ? <BackButton onPress={onBack} /> : null}</View>
+          <Reveal>
+            {badge ? <Badge icon={badge} /> : <LogoMark size={44} tone={scheme === 'dark' ? 'onDark' : 'onLight'} />}
+          </Reveal>
+          <Reveal order={1} style={styles.heading}>
+            <Text style={[styles.title, { color: c.textPrimary }]} accessibilityRole="header">
+              {title}
+            </Text>
+            {subtitle ? <Text style={[type.body, { color: c.textSecondary }]}>{subtitle}</Text> : null}
+          </Reveal>
+          {notice}
+          {error ? (
+            <Reveal key={error} distance={6}>
+              <Banner icon="alert" tone="error" text={error} />
+            </Reveal>
+          ) : null}
+          <View style={styles.form}>
+            {items.map((child, i) => (
+              <Reveal key={(child as React.ReactElement).key ?? i} order={i + 2}>
+                {child}
+              </Reveal>
+            ))}
+          </View>
+          <View style={styles.flex} />
+          {footer ? <Reveal order={items.length + 2}>{footer}</Reveal> : null}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+/** "New to ESplit? Create an account": quiet lead-in, emphasised action, one target. */
+export function SwitchLink({ lead, action, onPress }: { lead: string; action: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${lead} ${action}`}
+      style={({ pressed }) => [styles.switch, pressed && styles.dim]}>
+      <Text style={[type.callout, styles.center, { color: c.textSecondary }]}>
+        {lead} <Text style={{ color: c.link, fontFamily: fonts.semibold }}>{action}</Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Right-aligned text action inside a form ("Forgot password?"). */
+export function InlineAction({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      hitSlop={4}
+      style={({ pressed }) => [styles.inline, pressed && styles.dim]}>
+      <Text style={[type.callout, { color: disabled ? c.textSecondary : c.link, fontFamily: fonts.semibold }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------- code input
+
+const CODE_LENGTH = 6;
+
+function Cell({ digit, active, invalid }: { digit: string; active: boolean; invalid: boolean }) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const pop = useRef(new Animated.Value(1)).current;
+  const caret = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!digit || reduce) {
+      return;
+    }
+    pop.setValue(0.82);
+    Animated.timing(pop, { toValue: 1, duration: 220, easing: easeOut, useNativeDriver: true }).start();
+  }, [digit, pop, reduce]);
+
+  useEffect(() => {
+    if (!active || reduce) {
+      caret.setValue(1);
+      return;
+    }
+    const blink = Animated.loop(
+      Animated.sequence([
+        Animated.timing(caret, { toValue: 0, duration: 450, delay: 350, useNativeDriver: true }),
+        Animated.timing(caret, { toValue: 1, duration: 200, useNativeDriver: true }),
+      ]),
+    );
+    blink.start();
+    return () => blink.stop();
+  }, [active, caret, reduce]);
+
+  const border = invalid ? c.danger : active ? c.secondary : digit ? c.textSecondary : c.border;
+  return (
+    <View
+      style={[
+        styles.cell,
+        { backgroundColor: c.surface, borderColor: border, borderWidth: active || invalid ? 1.5 : 1 },
+        active && !invalid && [shadows.sm, { shadowColor: c.secondary }],
+      ]}>
+      {digit ? (
+        <Animated.Text style={[styles.digit, tabular, { color: c.textPrimary, transform: [{ scale: pop }] }]} allowFontScaling={false}>
+          {digit}
+        </Animated.Text>
+      ) : active ? (
+        <Animated.View style={[styles.caret, { backgroundColor: c.secondary, opacity: caret }]} />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Six boxes over one real TextInput, so paste and the platform's one-time-code
+ * autofill keep working. Calls `onComplete` once the sixth digit lands;
+ * `failures` increments on each rejected code to shake the row.
+ */
+export function CodeInput({
+  label,
+  value,
+  onChange,
+  onComplete,
+  failures = 0,
+  invalid = false,
+  autoFocus = true,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onComplete?: (v: string) => void;
+  failures?: number;
+  invalid?: boolean;
+  autoFocus?: boolean;
+}) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  const input = useRef<TextInputInstance>(null);
+  const offset = useRef(new Animated.Value(0)).current;
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (failures > 0) {
+      shake(offset, reduce);
+    }
+  }, [failures, offset, reduce]);
+
+  const digits = value.split('');
+  return (
+    <View style={styles.codeWrap}>
+      <Text style={[type.label, { color: invalid ? c.danger : c.textSecondary }]}>{label}</Text>
+      <Pressable onPress={() => input.current?.focus()} accessible={false}>
+        <Animated.View
+          style={[styles.cells, { transform: [{ translateX: offset }] }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants">
+          {Array.from({ length: CODE_LENGTH }, (_, i) => (
+            <Cell
+              key={i}
+              digit={digits[i] ?? ''}
+              active={focused && i === Math.min(value.length, CODE_LENGTH - 1) && value.length < CODE_LENGTH}
+              invalid={invalid}
+            />
+          ))}
+        </Animated.View>
+        <TextInput
+          ref={input}
+          value={value}
+          onChangeText={t => {
+            const next = t.replace(/\D/g, '').slice(0, CODE_LENGTH);
+            onChange(next);
+            if (next.length === CODE_LENGTH && next !== value) {
+              onComplete?.(next);
+            }
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          autoFocus={autoFocus}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={CODE_LENGTH}
+          caretHidden
+          contextMenuHidden={false}
+          accessibilityLabel={label}
+          accessibilityHint={`${CODE_LENGTH} digits`}
+          style={styles.hiddenInput}
+        />
+      </Pressable>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- password rules
+
+/** Requirements that tick themselves off as the user types. */
+export function PasswordChecks({ rules }: { rules: { label: string; met: boolean }[] }) {
+  const c = useColors();
+  return (
+    <View style={styles.rules}>
+      {rules.map(r => (
+        <View
+          key={r.label}
+          style={styles.rule}
+          accessible
+          accessibilityLabel={`${r.label}: ${r.met ? 'done' : 'not yet'}`}>
+          <View style={[styles.ruleDot, { backgroundColor: r.met ? c.success : 'transparent', borderColor: r.met ? c.success : c.rail }]}>
+            {r.met ? <Icon name="check" color={c.onPrimary} size={12} /> : null}
+          </View>
+          <Text style={[type.footnote, { color: r.met ? c.textPrimary : c.textSecondary }]}>{r.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
+  wash: { position: 'absolute', top: 0, left: 0, right: 0, height: 420 },
+  content: { flexGrow: 1, paddingHorizontal: space['2xl'], paddingBottom: space.lg, gap: space.xl },
+  topBar: { minHeight: minTouch, justifyContent: 'center', marginTop: space.sm },
+  back: {
+    width: minTouch,
+    height: minTouch,
+    borderRadius: minTouch / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { transform: [{ scale: 0.94 }] },
+  dim: { opacity: 0.6 },
+  badge: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heading: { gap: space.sm, marginBottom: space.xs },
+  title: { ...type.largeTitle, fontSize: 32, lineHeight: 38, letterSpacing: -0.9 },
+  form: { gap: space.lg },
+  switch: { minHeight: minTouch + 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  inline: { minHeight: minTouch, alignSelf: 'flex-end', justifyContent: 'center', marginTop: -space.sm },
+  codeWrap: { gap: space.xs + 2 },
+  cells: { flexDirection: 'row', gap: space.sm },
+  cell: { flex: 1, height: 60, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  digit: { fontFamily: fonts.semibold, fontSize: 26 },
+  caret: { width: 2, height: 26, borderRadius: 1 },
+  hiddenInput: { ...StyleSheet.absoluteFill, opacity: 0.02, color: 'transparent' },
+  rules: { gap: space.sm, marginTop: -space.xs },
+  rule: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  ruleDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+});

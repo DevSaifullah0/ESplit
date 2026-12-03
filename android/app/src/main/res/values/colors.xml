@@ -1,0 +1,4 @@
+<resources>
+    <!-- Launch background: brand deep emerald (src/theme/colors.ts brand.deepEmerald). -->
+    <color name="board">#103D32</color>
+</resources>

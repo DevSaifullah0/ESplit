@@ -1,97 +1,49 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# ESplit
 
-# Getting Started
+Split shared expenses with friends, roommates and trip groups. React Native (CLI, TypeScript) app on a Supabase backend. Product spec: [`docs/`](docs/).
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## What's in the box
 
-## Step 1: Start Metro
+| Area | Where |
+|---|---|
+| Database schema, RLS, RPCs (all money writes) | `supabase/migrations/` |
+| Database tests (RLS, idempotency, splits, balances, reversals) | `supabase/tests/database.test.sql` |
+| Money, splits, settlement suggestions, error codes | `src/domain/` |
+| Offline outbox (durable queue, retries, backoff) | `src/sync/outbox.ts` |
+| Supabase access, SQLite cache | `src/data/` |
+| Auth / sync state, cached resources | `src/state/` |
+| Screens and UI kit | `src/screens/`, `src/ui/` |
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+Money is always integer minor units (`bigint` in TypeScript and Postgres). Balances are computed by the database:
+`net = paid − owed + payments_sent − payments_received` (positive = the group owes you).
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Setup
 
-```sh
-# Using npm
-npm start
+1. **Supabase project.** Create a *development* project at supabase.com (keep production separate), then apply the migration:
+   ```sh
+   supabase link --project-ref <your-dev-project-ref>
+   supabase db push
+   ```
+2. **Email codes.** The app verifies email and resets passwords with a 6-digit code. In the dashboard, under *Authentication → Emails*, set the **Confirm signup** and **Reset password** templates to include `{{ .Token }}` (copies are in `supabase/templates/`). Turn on *Confirm email* if you want verification.
+3. **Environment.** `cp .env.example .env` and fill in `SUPABASE_URL` and the **anon/publishable** key only. Never add the service-role key; `scripts/gen-env.js` refuses to bundle it.
+4. **Install and run.**
+   ```sh
+   npm install
+   cd ios && bundle install && bundle exec pod install && cd ..
+   npm run ios        # or: npm run android
+   ```
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## Checks
 
 ```sh
-bundle install
+npm test            # domain + outbox + render tests (Jest)
+npm run typecheck   # TypeScript strict
+npm run test:db     # needs a reachable PostgreSQL (PGHOST/PGPORT/PGUSER); applies migrations to a scratch DB
 ```
 
-Then, and every time you update your native dependencies, run:
+`test:db` runs against plain PostgreSQL with a small stand-in for Supabase's `auth` schema (`supabase/tests/shim.sql`). Before release, also run the RLS checks against a real Supabase project with two unrelated users, including direct REST calls.
 
-```sh
-bundle exec pod install
-```
+## Notes
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- If this folder lives in an iCloud-synced Desktop, keep `node_modules` out of sync: `xattr -w 'com.apple.fileprovider.ignore#P' 1 node_modules`. Otherwise macOS can evict package files when the disk is low and Jest/Metro will hang.
+- Out of scope for this MVP: payments, receipts/OCR, currency conversion, Google sign-in, in-app account deletion.

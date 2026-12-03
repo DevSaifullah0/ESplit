@@ -1,0 +1,487 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { ScreenProps } from '../navigation/types';
+import { emailProblem, MIN_PASSWORD, MAX_NAME, signUpProblems } from '../domain/validation';
+import { AuthFailureError, useAuth } from '../state/auth';
+import { AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
+import { Banner, Button, TextField } from '../ui/components';
+import { easeOut, Reveal, useReducedMotion } from '../ui/Motion';
+import { LogoMark } from '../ui/Logo';
+import { brand, fonts, radius, space, type, useColors } from '../theme';
+
+const RESEND_SECONDS = 60;
+
+/**
+ * Runs one auth request at a time. The ref blocks a second tap (or a keyboard
+ * submit) that lands before the busy state re-renders.
+ */
+function useSubmit() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const run = async (fn: () => Promise<void>, onFailure?: (e: unknown) => void) => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+      onFailure?.(e);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+  return { busy, error, run, setError };
+}
+
+/** Seconds left before another code can be requested (servers rate-limit emails). */
+function useCooldown() {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (left <= 0) {
+      return;
+    }
+    const t = setTimeout(() => setLeft(l => l - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  return { left, start: () => setLeft(RESEND_SECONDS) };
+}
+
+function ExpiredNotice() {
+  const { sessionExpired } = useAuth();
+  return sessionExpired ? <Banner icon="alert" text="Your session has expired. Please sign in again." /> : null;
+}
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** Light status bar while a dark brand screen is focused. */
+export function useLightStatusBar() {
+  useFocusEffect(
+    useCallback(() => {
+      const entry = StatusBar.pushStackEntry({ barStyle: 'light-content', animated: true });
+      return () => StatusBar.popStackEntry(entry);
+    }, []),
+  );
+}
+
+export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
+  const c = useColors();
+  const reduce = useReducedMotion();
+  useLightStatusBar();
+  // The light sheet lifts in under the brand copy, as if the app slides up to meet you.
+  const sheet = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(sheet, { toValue: 1, duration: 560, delay: 160, easing: easeOut, useNativeDriver: true }).start();
+  }, [sheet]);
+  const lift = sheet.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 80, 0] });
+  return (
+    <View style={[styles.flex, { backgroundColor: brand.deepEmerald }]}>
+      <Svg style={StyleSheet.absoluteFill} accessible={false}>
+        <Defs>
+          <RadialGradient id="w" cx="0.85" cy="0.08" r="0.9">
+            <Stop offset="0" stopColor={brand.mint} stopOpacity={0.22} />
+            <Stop offset="1" stopColor={brand.mint} stopOpacity={0} />
+          </RadialGradient>
+          <LinearGradient id="v" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#164A3C" />
+            <Stop offset="1" stopColor={brand.midnight} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#v)" />
+        <Rect width="100%" height="100%" fill="url(#w)" />
+      </Svg>
+      <SafeAreaView style={styles.flex} edges={['top']}>
+        <View style={styles.welcome}>
+          <Reveal>
+            <LogoMark size={64} tone="onDark" />
+          </Reveal>
+          <Reveal order={1} style={styles.welcomeCopy}>
+            <Text style={[type.display, styles.welcomeName, { color: brand.softWhite }]} accessibilityRole="header">
+              ESplit
+            </Text>
+            <Text style={[type.headline, { color: brand.champagne, fontFamily: fonts.medium }]}>Split Smart. Live Better.</Text>
+          </Reveal>
+          <Reveal order={2}>
+            <Text style={[type.body, { color: '#C9D6CF' }]}>
+              Add what you paid, split it equally or by exact amounts, and see who owes whom. Works offline and syncs when
+              you're back.
+            </Text>
+          </Reveal>
+        </View>
+      </SafeAreaView>
+      <Animated.View style={{ opacity: sheet, transform: [{ translateY: lift }] }}>
+        <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: c.background }]}>
+          <ExpiredNotice />
+          <Button label="Create account" onPress={() => navigation.navigate('SignUp')} />
+          <Button label="I already have an account" kind="plain" onPress={() => navigation.navigate('SignIn')} />
+        </SafeAreaView>
+      </Animated.View>
+    </View>
+  );
+}
+
+export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
+  const { signIn } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const { busy, error, run } = useSubmit();
+  const emailError = emailProblem(email);
+  const passwordError = password ? null : 'Enter your password.';
+  const submit = () => {
+    setAttempted(true);
+    setEmailTouched(true);
+    if (emailError || passwordError) {
+      return;
+    }
+    run(
+      () => signIn(email, password),
+      e => {
+        if (e instanceof AuthFailureError && e.unverified) {
+          navigation.navigate('Verify', { email: email.trim() });
+        }
+      },
+    );
+  };
+  return (
+    <AuthScaffold
+      title="Welcome back"
+      subtitle="Sign in to see your groups and balances."
+      onBack={navigation.canGoBack() ? navigation.goBack : undefined}
+      notice={<ExpiredNotice />}
+      error={error}
+      footer={<SwitchLink lead="New to ESplit?" action="Create an account" onPress={() => navigation.replace('SignUp')} />}>
+      <TextField
+        key="email"
+        label="Email"
+        icon="mail"
+        placeholder="you@example.com"
+        value={email}
+        onChangeText={setEmail}
+        onBlur={() => setEmailTouched(true)}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        error={emailTouched && email ? emailError : attempted ? emailError : null}
+      />
+      <View key="password">
+        <TextField
+          label="Password"
+          icon="lock"
+          value={password}
+          onChangeText={setPassword}
+          secureToggle
+          autoCapitalize="none"
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          error={attempted ? passwordError : null}
+        />
+        <InlineAction label="Forgot password?" onPress={() => navigation.navigate('Forgot')} />
+      </View>
+      <Button key="submit" label="Sign in" busy={busy} onPress={submit} />
+    </AuthScaffold>
+  );
+}
+
+export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
+  const { signUp } = useAuth();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [attempted, setAttempted] = useState(false);
+  const { busy, error, run } = useSubmit();
+  const problems = signUpProblems({ name, email, password, confirm });
+  const show = (k: keyof typeof problems) => ((attempted || touched[k]) ? problems[k] : null);
+  const touch = (k: string) => () => setTouched(t => ({ ...t, [k]: true }));
+  const submit = () => {
+    setAttempted(true);
+    if (Object.values(problems).some(Boolean)) {
+      return;
+    }
+    run(async () => {
+      const { needsVerification } = await signUp(name, email, password);
+      if (needsVerification) {
+        navigation.navigate('Verify', { email: email.trim() });
+      }
+    });
+  };
+  return (
+    <AuthScaffold
+      title="Create your account"
+      subtitle="Split shared costs with friends, exact to the last cent."
+      onBack={navigation.canGoBack() ? navigation.goBack : undefined}
+      error={error}
+      footer={<SwitchLink lead="Already have an account?" action="Sign in" onPress={() => navigation.replace('SignIn')} />}>
+      <TextField
+        key="name"
+        label="Your name"
+        icon="person"
+        placeholder="How friends know you"
+        value={name}
+        onChangeText={setName}
+        onBlur={touch('name')}
+        autoComplete="name"
+        textContentType="name"
+        maxLength={MAX_NAME}
+        helper="Shown to people in your groups."
+        error={show('name')}
+      />
+      <TextField
+        key="email"
+        label="Email"
+        icon="mail"
+        placeholder="you@example.com"
+        value={email}
+        onChangeText={setEmail}
+        onBlur={touch('email')}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        error={show('email')}
+      />
+      <TextField
+        key="password"
+        label="Password"
+        icon="lock"
+        value={password}
+        onChangeText={setPassword}
+        onBlur={touch('password')}
+        secureToggle
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        error={show('password')}
+      />
+      <TextField
+        key="confirm"
+        label="Confirm password"
+        icon="lock"
+        value={confirm}
+        onChangeText={setConfirm}
+        onBlur={touch('confirm')}
+        secureToggle
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        onSubmitEditing={submit}
+        error={show('confirm')}
+      />
+      <PasswordChecks
+        key="rules"
+        rules={[
+          { label: `At least ${MIN_PASSWORD} characters`, met: password.trim().length > 0 && password.length >= MIN_PASSWORD },
+          { label: 'Passwords match', met: confirm.length > 0 && confirm === password },
+        ]}
+      />
+      <Button key="submit" label="Create account" busy={busy} onPress={submit} />
+    </AuthScaffold>
+  );
+}
+
+export function VerifyScreen({ navigation, route }: ScreenProps<'Verify'>) {
+  const { verifySignup, resendSignup } = useAuth();
+  const { email } = route.params;
+  const [code, setCode] = useState('');
+  const [failedCode, setFailedCode] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
+  const cooldown = useCooldown();
+  const [notice, setNotice] = useState<string | null>(null);
+  const { busy, error, run } = useSubmit();
+  const verify = (value = code) => {
+    if (value.length !== 6) {
+      return;
+    }
+    run(
+      () => verifySignup(email, value),
+      () => {
+        setFailedCode(value);
+        setFailures(f => f + 1);
+      },
+    );
+  };
+  return (
+    <AuthScaffold
+      title="Check your email"
+      badge="mail"
+      subtitle={
+        <>
+          Enter the 6-digit code we sent to{' '}
+          <Text style={{ fontFamily: fonts.semibold }}>{email}</Text>. Check your spam folder if it hasn't arrived.
+        </>
+      }
+      onBack={navigation.canGoBack() ? navigation.goBack : undefined}
+      error={error}
+      notice={notice && !error ? <Banner icon="check" text={notice} /> : null}
+      footer={
+        <SwitchLink
+          lead="Didn't get it?"
+          action={cooldown.left > 0 ? `Send a new code in ${mmss(cooldown.left)}` : 'Send a new code'}
+          onPress={() => {
+            if (cooldown.left > 0 || busy) {
+              return;
+            }
+            run(async () => {
+              await resendSignup(email);
+              cooldown.start();
+              setNotice(`A new code is on its way to ${email}.`);
+            });
+          }}
+        />
+      }>
+      <CodeInput
+        key="code"
+        label="Verification code"
+        value={code}
+        onChange={setCode}
+        onComplete={verify}
+        failures={failures}
+        invalid={!!error && code === failedCode}
+      />
+      <Button key="submit" label="Verify" disabled={code.length !== 6} busy={busy} onPress={() => verify()} />
+    </AuthScaffold>
+  );
+}
+
+export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
+  const { requestPasswordReset, resetPassword } = useAuth();
+  const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [failures, setFailures] = useState(0);
+  const cooldown = useCooldown();
+  const { busy, error, run, setError } = useSubmit();
+  const emailError = emailProblem(email);
+  const back = navigation.canGoBack() ? navigation.goBack : undefined;
+  const send = () => {
+    setEmailTouched(true);
+    if (emailError || cooldown.left > 0) {
+      return;
+    }
+    run(async () => {
+      await requestPasswordReset(email);
+      cooldown.start();
+      setStep('code');
+    });
+  };
+  if (step === 'email') {
+    return (
+      <AuthScaffold
+        key="email"
+        title="Reset your password"
+        badge="lock"
+        subtitle="Enter your account email and we'll send you a 6-digit reset code."
+        onBack={back}
+        error={error}
+        footer={<SwitchLink lead="Remembered it?" action="Back to sign in" onPress={() => navigation.goBack()} />}>
+        <TextField
+          key="email"
+          label="Email"
+          icon="mail"
+          placeholder="you@example.com"
+          value={email}
+          onChangeText={setEmail}
+          onBlur={() => setEmailTouched(true)}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          onSubmitEditing={send}
+          error={emailTouched && email ? emailError : null}
+        />
+        <Button
+          key="submit"
+          label={cooldown.left > 0 ? `Send again in ${mmss(cooldown.left)}` : 'Send reset code'}
+          disabled={!!emailError || cooldown.left > 0}
+          busy={busy}
+          onPress={send}
+        />
+      </AuthScaffold>
+    );
+  }
+  const passwordError = password && password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : null;
+  return (
+    <AuthScaffold
+      key="code"
+      title="Enter your code"
+      badge="mail"
+      // Deliberately doesn't say whether the account exists.
+      subtitle={
+        <>
+          If an account exists for <Text style={{ fontFamily: fonts.semibold }}>{email.trim()}</Text>, a 6-digit code is on
+          its way.
+        </>
+      }
+      onBack={() => {
+        setError(null);
+        setCode('');
+        setStep('email');
+      }}
+      error={error}
+      footer={
+        <SwitchLink
+          lead="Didn't get it?"
+          action={cooldown.left > 0 ? `Send a new code in ${mmss(cooldown.left)}` : 'Send a new code'}
+          onPress={() => !busy && send()}
+        />
+      }>
+      <CodeInput key="code" label="Reset code" value={code} onChange={setCode} failures={failures} invalid={!!error && code.length === 6} />
+      <TextField
+        key="password"
+        label="New password"
+        icon="lock"
+        value={password}
+        onChangeText={setPassword}
+        secureToggle
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        error={passwordError}
+      />
+      <PasswordChecks key="rules" rules={[{ label: `At least ${MIN_PASSWORD} characters`, met: password.length >= MIN_PASSWORD }]} />
+      <Button
+        key="submit"
+        label="Set new password"
+        disabled={code.length !== 6 || password.length < MIN_PASSWORD}
+        busy={busy}
+        onPress={() => run(() => resetPassword(email, code, password), () => setFailures(f => f + 1))}
+      />
+    </AuthScaffold>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  welcome: { flex: 1, justifyContent: 'flex-end', padding: space['2xl'], paddingBottom: space['4xl'], gap: space['2xl'] },
+  welcomeCopy: { gap: space.xs },
+  welcomeName: { fontSize: 44, lineHeight: 50, letterSpacing: -1.4 },
+  sheet: {
+    borderTopLeftRadius: radius['2xl'],
+    borderTopRightRadius: radius['2xl'],
+    paddingHorizontal: space['2xl'],
+    paddingTop: space['2xl'],
+    paddingBottom: space.md,
+    gap: space.sm,
+    marginTop: -space.xl,
+  },
+});
