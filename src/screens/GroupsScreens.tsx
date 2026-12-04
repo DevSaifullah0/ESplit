@@ -115,7 +115,7 @@ export function GroupsScreen() {
       <SyncBanner />
       {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
       {groups.length === 0 ? (
-        <EmptyState icon="users" title="No groups yet" body="Make a group for a trip, your flat or a dinner, or join one with an invite code.">
+        <EmptyState icon="users" title="No groups yet" body="Create one, or join with an invite code.">
           <Button label="New group" icon="plus" onPress={() => nav.navigate('CreateGroup')} />
           <Button label="Join with a code" kind="secondary" icon="link" onPress={() => nav.navigate('JoinGroup')} />
         </EmptyState>
@@ -291,16 +291,14 @@ export function CreateGroupScreen({ navigation, route }: ScreenProps<'CreateGrou
         placeholder="e.g. Hunza trip"
         maxLength={100}
         error={nameTouched && !name.trim() ? 'Enter a group name.' : null}
-        helper="Up to 100 characters."
       />
       <TextField label="Description (optional)" value={description} onChangeText={setDescription} maxLength={500} multiline />
       <CurrencyField
         value={currency}
         onPress={() => navigation.navigate('CurrencyPicker', { selected: currency, returnTo: 'CreateGroup' })}
-        helper="Every expense in this group uses this currency. You can change it until money is recorded."
+        helper="Locked once money is recorded."
       />
       <Button label="Create group" disabled={!name.trim()} busy={busy} onPress={save} />
-      <Body secondary>You'll be the group admin and can invite others with a link.</Body>
     </Screen>
   );
 }
@@ -349,7 +347,7 @@ export function JoinGroupScreen({ navigation }: ScreenProps<'JoinGroup'>) {
 
   return (
     <Screen>
-      <Body secondary>Paste the invite message or code a group admin shared with you.</Body>
+      <Body secondary>Paste the invite code or message.</Body>
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
       <TextField
         label="Invite code"

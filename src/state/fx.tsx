@@ -118,5 +118,5 @@ export function useRateNote(currency: string): string | null {
     return null;
   }
   const day = new Date(rates.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  return `≈ ${home} at the market rate of ${day}. Amounts and payments stay in ${currency}.`;
+  return `≈ ${home} at the ${day} market rate.`;
 }

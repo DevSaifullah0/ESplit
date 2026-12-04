@@ -169,7 +169,6 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
         secureToggle
         autoComplete="current-password"
         textContentType="password"
-        helper="To keep your account safe."
       />
       <FormError text={error} />
       <Actions

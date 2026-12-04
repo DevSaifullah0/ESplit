@@ -22,7 +22,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 ## Theme
 - `ThemeProvider` stores the mode (`system`, `light` or `dark`) in the local kv table under `theme_mode`.
 - It applies the mode with `Appearance.setColorScheme`, so alerts and keyboards follow it too.
-- The control is `ThemeSwitch` (`src/ui/ThemeSwitch.tsx`) in the Home header: a 56×32 track whose thumb carries the sun or the moon and slides on the `slide` spring. It shows the scheme in effect and sets `light` or `dark`; until it is first used the app follows the system. Switching takes effect immediately, with no restart.
+- The control is `ThemeSwitch` (`src/ui/ThemeSwitch.tsx`) in the Home header: a 60×34 track showing a faint sun and moon at its ends; the thumb (champagne sun, mint moon) slides on the `slide` spring, the sun turning and fading into the moon on the way across. Switching covers the app with the new theme's background and a large spinner (fade in 160 ms), swaps the theme underneath, and fades the cover out (260 ms) once the new colours are drawn, at least 350 ms after it went up so it never flickers (`ThemeProvider`). It shows the scheme in effect and sets `light` or `dark`; until it is first used the app follows the system. Switching takes effect immediately, with no restart.
 - **Home header**, right of the name: theme switch, notification bell, profile photo. The bell is a 44 pt circle that opens Activity; an emerald badge counts events by other people since Activity was last opened on this phone (`src/state/activitySeen.ts`, kept per account in kv), showing `9+` past nine. Emerald, not red, because red means "you owe" here. A push that arrives while the app is open refreshes the count.
 
 ## Type (`src/theme/typography.ts`)
@@ -34,7 +34,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 ## Space, radius, elevation
 - **Space:** 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 (`space.xxs` to `space['6xl']`).
 - **Radius:** 6, 10, 14, 18, 24, 28, full. Inputs and buttons use 14, cards 18, hero cards 28.
-- **Shadows:** `shadows.sm`, `md` and `lg`. The shadow colour always comes from `c.shadow`.
+- **Shadows:** `shadows.sm` (cards, list groups, tiles, buttons, the bell), `md` (floating controls) and `lg` (hero, tab bar). Each is a two-layer `boxShadow` (tight contact plus wide lift) tinted midnight emerald, so it renders the same on Android, where `elevation` was too flat to see. They read on the light ground; on dark, surfaces separate by tone.
 
 ## Components (`src/ui/components.tsx`)
 - **Screens:** `Screen` (stack screens) and `TabScreen` (tab roots: large in-content title, clearance for the floating bar).
@@ -51,10 +51,10 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
   - `TextField`: the border turns emerald on focus, and errors appear below the field.
   - `Segmented` and `Chips` for choosing between options, `Check` for checkboxes.
 - **States:** `Tag`, `Banner`, `EmptyState` (shows the coin or an icon), `Skeleton`, `Loading`, `ErrorState`.
-- **Sign in / Sign up (`AuthEntry` in `src/ui/AuthKit.tsx`):** the way into the app continues the Welcome screen: a deep-emerald brand panel (hero gradient ending on deep emerald, mint glow, coin, white title and subtitle, light status bar) in both themes, with the form on a sheet (theme background, 28 pt top corners) rising 28 pt over it. The sheet opens with Sign in / Create account tabs (the selected tab is always the lighter surface). Verify and Reset keep `AuthScaffold`.
+- **Sign in / Sign up (`AuthEntry` in `src/ui/AuthKit.tsx`):** the way into the app continues the Welcome screen: a deep-emerald brand panel (hero gradient ending on deep emerald, mint glow, coin, white title and subtitle, light status bar) in both themes, with the form on a sheet (theme background, 28 pt top corners) rising 28 pt over it. The sheet opens with Sign in / Create account tabs (the selected tab is always the lighter surface). Verify and Reset keep `AuthScaffold`. Create account ends with `AgreeTerms`: a required checkbox ("I agree to the Terms of Service and Privacy Policy", both names open the documents); submitting without it turns the box red and says why.
 - **Auth (`src/ui/AuthKit.tsx`):** `AuthScaffold` (soft mint wash from the top corner, round back button, split coin or a message badge, 32pt title, staggered entrance, footer switch link), `CodeInput` (six cells over one real input, so paste and one-time-code autofill still work; auto-submits on the sixth digit; red cells and a shake on a rejected code), `PasswordChecks` (requirements that tick off live), `SwitchLink`, `InlineAction`. Auth screens hide the native header.
 - **Fields:** `TextField` takes an optional leading `icon`, and a soft emerald halo eases in around the focused field.
-- **Navigation:** `FloatingTabBar` (`src/ui/TabBar.tsx`) has four destinations plus a raised Add button. Add opens `PickGroup`, which goes straight to the form when you have only one group.
+- **Navigation:** `FloatingTabBar` (`src/ui/TabBar.tsx`) has four destinations plus a raised Add button. Add opens `PickGroup`, which goes straight to the form when you have only one group. The active destination sits on a 44 pt circle of the link colour at 14% opacity (deep emerald in light, mint in dark), which slides between tabs; Add never gets it.
 
 ## Charts (Insights)
 - Charts use one hue (`chart[0]`), with every value also written as text, and a tappable bar that shows its value.
@@ -71,6 +71,13 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - Every group has a picture: its photo, else its emoji, else its first letter in white, on a two-stop gradient squircle (corner radius 30% of size). The colour is one of eight palette keys (emerald, mint, ocean, indigo, berry, coral, amber, slate); groups without a chosen colour get a stable one from their id.
 - Admins change it in Group settings (`GroupAppearance`): add, change or remove a photo; pick a colour swatch; pick one of 16 emoji or "first letter". Each choice saves straight away. Photos are JPEG, at most 1024 px and 2 MB, kept in the private `group-photos` storage bucket and shown via short-lived signed links.
 - Sizes: 46 on Home rows, 44 in group lists, 40 in the group hero, 72 in the editor.
+
+## Copy
+- Say it once, short. Section footers and empty-state bodies appear only when they prevent a mistake or explain something the screen can't show (the payer left, codes expire, ESplit never moves money, settle up before deleting). Everything else goes.
+- An empty state may be a title alone.
+
+## Legal
+- The Privacy Policy and Terms of Service live in `src/legal/documents.ts`, shown by `LegalScreen` (Settings → Legal, and from sign-up, before signing in) and written to `site/` by `npm run legal`; GitHub Pages publishes `site/` (with the account deletion page) at https://devsaifullah0.github.io/ESplit/. Change the text there, then bump the effective date.
 
 ## Profile photo
 - The Settings tab opens on a profile row (56 pt photo, name, email) that pushes the Profile screen; Settings holds the default currency, notifications, sync and history, help and Sign out. Profile holds everything about you: photo, name, phone, email, password, and Delete account last, apart. Profile opens on a centred 96 pt photo (or the coloured initial) with a camera badge, then the name and email. Tapping it opens the photo library when there is no photo, or offers "Choose a new photo / Remove photo". Uses the same picker limits as group photos (`src/ui/pickPhoto.ts`).
@@ -93,7 +100,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - `Enter` (`src/ui/Motion.tsx`) fades and rises sections and list rows in, in order, with a spring layout transition when rows move. It is used on Home, Groups, Group, Expense, Settle, Settlements, Activity and Profile. Reanimated layout animations follow the system Reduce Motion setting.
 - `Tappable` (`src/ui/Tappable.tsx`) springs to 0.97 under the finger (0.98 for big cards, 0.9 for the Add button) and back on release. Buttons, tiles, cards, chips and person pickers use it. With Reduce Motion it stays still.
 - Money is never counted up or down through numbers that weren't real. A changed figure crossfades in (the Home hero, per-person shares in the expense form). `BalanceRail` fills grow from the zero line.
-- Loading uses a content-shaped skeleton with a shimmer sweep, and the shimmer stops with Reduce Motion. The floating tab bar moves one pill between destinations. The selected segment slides.
+- Loading uses a content-shaped skeleton with a shimmer sweep, and the shimmer stops with Reduce Motion. The floating tab bar slides one circle between destinations. The selected segment slides.
 
 ## Haptics (`src/ui/haptics.ts`)
 - **Selection:** changing tab, segment, chip, payer, split member or date chip.

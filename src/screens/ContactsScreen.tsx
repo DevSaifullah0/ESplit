@@ -206,7 +206,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
   }
   if (phase === 'denied') {
     return (
-      <EmptyState icon="users" title="Allow access to contacts" body="ESplit uses your contacts to show who's already here and to send them an invite. Your contacts aren't uploaded or stored.">
+      <EmptyState icon="users" title="Allow access to contacts" body="To find friends on ESplit. Contacts are never uploaded.">
         <Button label="Open Settings" onPress={() => Linking.openSettings()} />
         <Button label="Share invite code instead" kind="plain" icon="share" onPress={shareCode} />
       </EmptyState>
@@ -215,7 +215,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
   if (phase === 'needPhone') {
     return (
       <Screen>
-        <EmptyState icon="person" title="Add your phone number" body="Your number tells ESplit which country your contacts' numbers are from, and lets friends who have it find you. It's never shown to anyone." />
+        <EmptyState icon="person" title="Add your phone number" body="Lets friends find you. It's never shown to anyone." />
         <PhoneForm initial={null} onSaved={() => load()} />
       </Screen>
     );
@@ -305,7 +305,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
         {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
         <TextField label="Search contacts" icon="search" value={q} onChangeText={setQ} autoCorrect={false} />
         {people.length === 0 ? (
-          <EmptyState icon="users" title="No contacts with phone numbers" body="Add people to your phone's contacts, or share the invite code another way.">
+          <EmptyState icon="users" title="No contacts with phone numbers" body="Share the invite code instead.">
             <Button label="Share invite code" icon="share" onPress={shareCode} />
           </EmptyState>
         ) : (
@@ -314,14 +314,12 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
               title={`On ESplit · ${onEsplit.length}`}
               action={multi ? (allChosen ? 'Clear' : 'Select all') : undefined}
               onAction={multi ? selectAll : undefined}
-              footer={multi
-                ? 'Select people to add them to the group together. Check the ESplit name is who you expect.'
-                : 'Add puts them straight into the group. Check the ESplit name is who you expect.'}>
+              footer="Check the ESplit name is who you expect.">
               {onEsplit.length ? onEsplit.map(memberRow) : [<Row key="none" title={q ? 'No matches' : 'None of your contacts yet'} />]}
             </Section>
             <Section
               title="Invite to ESplit"
-              footer={others.length > SHOWN ? `Showing ${SHOWN} of ${others.length}. Search to find someone.` : 'Invite sends them a WhatsApp message with the code to join after installing ESplit.'}>
+              footer={others.length > SHOWN ? `Showing ${SHOWN} of ${others.length}. Search to find someone.` : undefined}>
               {others.length ? others.slice(0, SHOWN).map((p, i) => inviteRow(p, i)) : [<Row key="none" title="No matches" />]}
             </Section>
             <View style={{ gap: space.sm }}>

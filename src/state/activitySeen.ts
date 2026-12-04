@@ -1,12 +1,12 @@
-// When this account last looked at Activity on this phone, so Home's bell can
+// When this account last opened Notifications on this phone, so Home's bell can
 // count what's new since. Kept in the local kv table per account and mirrored
-// in memory so the badge clears the moment Activity is opened.
+// in memory so the badge clears the moment Notifications opens.
 import { useEffect, useState } from 'react';
 import { getLocalDb } from '../data/localDb';
 import type { ActivityEvent } from '../data/api';
 
 const keyOf = (userId: string) => `activity_seen:${userId}`;
-// undefined: not loaded yet; null: never opened Activity on this phone.
+// undefined: not loaded yet; null: never opened Notifications on this phone.
 const seen = new Map<string, string | null>();
 const listeners = new Set<() => void>();
 
@@ -19,6 +19,12 @@ async function load(userId: string): Promise<void> {
   const v = rows[0]?.value;
   seen.set(userId, typeof v === 'string' ? v : null);
   listeners.forEach(l => l());
+}
+
+/** When Notifications was last opened (null: never), loading it if needed. */
+export async function activitySeenAt(userId: string): Promise<string | null> {
+  await load(userId);
+  return seen.get(userId) ?? null;
 }
 
 /** Remembers that everything up to `at` (a server timestamp) has been seen. */
@@ -35,7 +41,7 @@ export function markActivitySeen(userId: string, at: string): void {
 }
 
 /**
- * How many of these events other people made since Activity was last opened.
+ * How many of these events other people made since Notifications was last opened.
  * The first time, nothing counts as new: the badge starts from today rather
  * than from the whole history.
  */

@@ -192,7 +192,7 @@ export function MembersScreen({ navigation, route }: ScreenProps<'Members'>) {
       ) : null}
 
       {amAdmin && !archived ? (
-        <Section title="Invite people" footer="Anyone with an active code can join for 7 days. Revoke a code if it was shared by mistake.">
+        <Section title="Invite people" footer="Codes work for 7 days.">
           {(invites.data ?? []).map(inv => (
             <Row
               key={inv.id}
@@ -227,7 +227,7 @@ export function MembersScreen({ navigation, route }: ScreenProps<'Members'>) {
           </View>
         </Section>
       ) : !archived ? (
-        <Section title="Invite people" footer="Anyone with the code can join for 7 days.">
+        <Section title="Invite people" footer="Codes work for 7 days.">
           <View style={{ padding: space.lg }}>
             <Button
               label="Share invite code"
@@ -307,7 +307,7 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
         value={currency}
         disabled={!editable || moneyRecorded}
         onPress={() => navigation.navigate('CurrencyPicker', { selected: currency, returnTo: 'GroupSettings', groupId })}
-        helper={moneyRecorded ? "Locked: expenses or payments are recorded, and ESplit doesn't convert currencies." : undefined}
+        helper={moneyRecorded ? 'Locked once money is recorded.' : undefined}
       />
       {editable ? (
         <Button
@@ -326,7 +326,7 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
         />
       ) : null}
       {editable ? (
-        <Section title="Danger zone" footer="Archiving makes the group read-only for everyone and revokes its invite codes. History is kept.">
+        <Section title="Danger zone" footer="Makes the group read-only. History is kept.">
           <View style={{ padding: space.lg }}>
             <Button
               label="Archive group"

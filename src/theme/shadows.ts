@@ -1,8 +1,18 @@
 import type { ViewStyle } from 'react-native';
 
-/** Soft, diffuse elevation; colour comes from the theme's `shadow` token. */
+// Soft, diffuse elevation in two layers: a tight contact shadow for an edge and
+// a wide one for lift, tinted midnight emerald (#0B2A22) rather than black.
+// `boxShadow` renders the same on Android and iOS; the older shadow* props are
+// iOS-only and Android's `elevation` can't be softened, which is why cards
+// used to look flat on Android. On dark grounds these fade out on their own,
+// and surfaces separate by tone instead.
+const ink = (a: number) => `rgba(11, 42, 34, ${a})`;
+
 export const shadows = {
-  sm: { shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 1 },
-  md: { shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 20, elevation: 3 },
-  lg: { shadowOffset: { width: 0, height: 16 }, shadowOpacity: 0.16, shadowRadius: 32, elevation: 8 },
+  /** Cards, list groups, tiles, buttons. */
+  sm: { boxShadow: `0 1px 3px ${ink(0.08)}, 0 6px 18px ${ink(0.10)}` },
+  /** Floating controls: toasts, the Add button, sticky bars. */
+  md: { boxShadow: `0 2px 6px ${ink(0.07)}, 0 12px 28px ${ink(0.11)}` },
+  /** The hero card and the tab bar. */
+  lg: { boxShadow: `0 4px 10px ${ink(0.08)}, 0 20px 44px ${ink(0.16)}` },
 } satisfies Record<string, ViewStyle>;

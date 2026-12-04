@@ -1,7 +1,8 @@
 // Floating bottom navigation: four destinations around a raised Add button.
 // The bar is a layered translucent surface; content scrolls beneath it. One
 // tinted pill slides to the active destination instead of each tab lighting
-// up on its own, so the eye follows the move.
+// up on its own, so the eye follows the move. The pill is a circle behind the
+// active icon, tinted from the link colour so it reads in light and dark.
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -26,7 +27,9 @@ const META: Record<string, { icon: IconName; label: string }> = {
   Settings: { icon: 'settings', label: 'Settings' },
 };
 
-const PILL_W = 52;
+const CIRCLE = 44;
+// The icon's own box; the circle overhangs it by 2 on each side without touching the label.
+const ICON_BOX = 40;
 const PAD = space.xs;
 
 function TabIcon({ name, color, focused }: { name: IconName; color: string; focused: boolean }) {
@@ -56,7 +59,7 @@ export function FloatingTabBar({ state, navigation, onAdd }: BottomTabBarProps &
     if (!ready) {
       return;
     }
-    const target = PAD + state.index * slot + (slot - PILL_W) / 2;
+    const target = PAD + state.index * slot + (slot - CIRCLE) / 2;
     x.value = x.value === 0 ? target : withSpring(target, springs.slide);
   }, [ready, slot, state.index, x]);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -73,7 +76,7 @@ export function FloatingTabBar({ state, navigation, onAdd }: BottomTabBarProps &
         ]}
         accessibilityRole="tablist">
         {ready && !onAddRoute ? (
-          <Animated.View pointerEvents="none" style={[styles.pill, { backgroundColor: c.surfaceMuted }, pill]} />
+          <Animated.View pointerEvents="none" style={[styles.pill, { backgroundColor: c.link }, pill]} />
         ) : null}
         {state.routes.map((route, index) => {
           if (route.name === 'Add') {
@@ -135,9 +138,10 @@ const styles = StyleSheet.create({
     height: 68,
   },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 56 },
-  // Sits behind the icon of the active tab (icon box is 30 tall, 8 below the bar's top padding).
-  pill: { position: 'absolute', left: 0, top: 11, width: PILL_W, height: 30, borderRadius: radius.full },
-  iconBox: { width: PILL_W, height: 30, alignItems: 'center', justifyContent: 'center' },
+  // Sits behind the icon of the active tab, centred on the icon box.
+  // Opacity keeps it a tint of the link colour rather than a solid fill.
+  pill: { position: 'absolute', left: 0, top: 4, width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, opacity: 0.14 },
+  iconBox: { width: CIRCLE, height: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, lineHeight: 14 },
   add: {
     width: 58,

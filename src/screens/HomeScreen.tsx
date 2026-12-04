@@ -27,7 +27,7 @@ import { SyncBanner } from '../ui/SyncBanner';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
-import { fonts, radius, space, tabular, type, useColors } from '../theme';
+import { fonts, radius, shadows, space, tabular, type, useColors } from '../theme';
 import { describeEvent } from './ActivityScreen';
 import { Totals, totalsByCurrency } from '../domain/insights';
 import { formatDay } from './groupData';
@@ -172,7 +172,7 @@ function GroupRow({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
 const GROUP_ROW_H = 78;
 const GROUPS_VISIBLE = 4;
 
-/** Opens Activity; the badge counts what other people did since it was last opened. */
+/** Opens Notifications; the badge counts what other people did since they were last opened. */
 function NotificationBell({ count, onPress }: { count: number; onPress: () => void }) {
   const c = useColors();
   const label = count > 9 ? '9+' : String(count);
@@ -182,7 +182,7 @@ function NotificationBell({ count, onPress }: { count: number; onPress: () => vo
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? `Notifications, ${count} new` : 'Notifications'}
       hitSlop={4}
-      style={({ pressed }) => [styles.bell, { backgroundColor: c.surface, borderColor: c.border }, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.bell, shadows.sm, { backgroundColor: c.surface, borderColor: c.border }, pressed && styles.pressed]}>
       <Icon name="bell" color={c.textPrimary} size={22} />
       {count > 0 ? (
         <View style={[styles.badge, { backgroundColor: c.primaryFill, borderColor: c.background }]}>
@@ -228,7 +228,7 @@ export function HomeScreen() {
       right={
         <View style={styles.headActions}>
           <ThemeSwitch />
-          <NotificationBell count={unread} onPress={() => nav.navigate('Activity')} />
+          <NotificationBell count={unread} onPress={() => nav.navigate('Notifications')} />
           <Pressable onPress={() => nav.navigate('Profile')} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
             <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} photo={profile?.avatar_url} />
           </Pressable>
@@ -259,7 +259,7 @@ export function HomeScreen() {
 
       {active.length === 0 ? (
         <Card padded>
-          <EmptyState title="Start your first group" body="Make a group for a trip, your flat or a dinner, then add what each person paid.">
+          <EmptyState title="Start your first group" body="For a trip, your flat or a dinner.">
             <Button label="Create a group" icon="plus" onPress={() => nav.navigate('CreateGroup')} />
           </EmptyState>
         </Card>

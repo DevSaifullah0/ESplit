@@ -269,14 +269,14 @@ export function InsightsScreen() {
       {s?.skipped.length ? (
         <Banner
           icon="offline"
-          text={`Expenses in ${s.skipped.join(', ')} aren't included: there's no exchange rate yet. Connect to the internet to include them.`}
+          text={`${s.skipped.join(', ')} not included: no exchange rate yet.`}
         />
       ) : null}
       {!s || s.count === 0 ? (
         <EmptyState
           icon="chart"
           title="No spending to show yet"
-          body="Once expenses you're part of are added to a group, you'll see how your months compare, your biggest expenses and where your money goes."
+          body="Your spending shows up here once you're in an expense."
         />
       ) : (
         <>
@@ -356,8 +356,8 @@ export function InsightsScreen() {
           ) : null}
 
           <Text style={[type.footnote, { color: c.textSecondary }]}>
-            Your share is what you owe for each expense, whoever paid. Deleted expenses aren't counted.
-            {s.converted ? ` Amounts in other currencies are converted to ${cur} at the market rate (≈); the expenses themselves keep their own currency.` : ''}
+            Your share of each expense, whoever paid.
+            {s.converted ? ` Other currencies ≈ ${cur} at market rate.` : ''}
           </Text>
         </>
       )}

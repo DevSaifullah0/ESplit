@@ -1,44 +1,69 @@
-// Light / dark switch for the Home header. The thumb carries the sun or the
-// moon and slides on the shared `slide` spring.
+// Light / dark switch for the Home header. The track shows both ends (sun on
+// the left, moon on the right); the thumb slides on the shared `slide` spring
+// and its sun turns into the moon on the way across. The full-screen loader
+// while the app re-themes lives in ThemeProvider.
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import ReAnimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import ReAnimated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { minTouch, radius, shadows, springs, useColors, useTheme } from '../theme';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
 
-const TRACK_W = 56;
-const TRACK_H = 32;
-const THUMB = 26;
-const INSET = (TRACK_H - THUMB) / 2 - 1; // inside the 1pt border
-const TRAVEL = TRACK_W - THUMB - INSET * 2 - 2;
+const TRACK_W = 60;
+const TRACK_H = 34;
+const THUMB = 28;
+const PAD = (TRACK_H - 2 - THUMB) / 2; // inside the 1pt border
+const TRAVEL = TRACK_W - 2 - PAD * 2 - THUMB;
 
 export function ThemeSwitch() {
   const c = useColors();
   const { scheme, setMode } = useTheme();
   const isDark = scheme === 'dark';
-  const x = useSharedValue(isDark ? TRAVEL : 0);
+  // 0 = light, 1 = dark.
+  const p = useSharedValue(isDark ? 1 : 0);
 
   useEffect(() => {
-    x.value = withSpring(isDark ? TRAVEL : 0, springs.slide);
-  }, [isDark, x]);
+    p.value = withSpring(isDark ? 1 : 0, springs.slide);
+  }, [isDark, p]);
 
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const toggle = () => {
+    haptic.selection();
+    setMode(isDark ? 'light' : 'dark');
+  };
+
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * TRAVEL }] }));
+  const sun = useAnimatedStyle(() => ({
+    opacity: interpolate(p.value, [0, 0.6], [1, 0], 'clamp'),
+    transform: [{ rotate: `${p.value * -90}deg` }, { scale: interpolate(p.value, [0, 1], [1, 0.6]) }],
+  }));
+  const moon = useAnimatedStyle(() => ({
+    opacity: interpolate(p.value, [0.4, 1], [0, 1], 'clamp'),
+    transform: [{ rotate: `${(1 - p.value) * 90}deg` }, { scale: interpolate(p.value, [0, 1], [0.6, 1]) }],
+  }));
 
   return (
     <Pressable
-      onPress={() => {
-        haptic.selection();
-        setMode(isDark ? 'light' : 'dark');
-      }}
+      onPress={toggle}
       accessibilityRole="switch"
       accessibilityLabel="Dark mode"
       accessibilityState={{ checked: isDark }}
       hitSlop={4}
-      style={styles.hit}>
+      style={({ pressed }) => [styles.hit, pressed && styles.pressed]}>
       <View style={[styles.track, { backgroundColor: c.surfaceMuted, borderColor: c.border }]}>
-        <ReAnimated.View style={[styles.thumb, shadows.sm, { backgroundColor: c.surface, shadowColor: c.shadow }, thumb]}>
-          <Icon name={isDark ? 'moon' : 'sun'} color={isDark ? c.link : c.accent} size={16} />
+        {/* The ends: whichever the thumb isn't covering hints at the other mode. */}
+        <View style={[styles.end, styles.left]}>
+          <Icon name="sun" color={c.textSecondary} size={14} />
+        </View>
+        <View style={[styles.end, styles.right]}>
+          <Icon name="moon" color={c.textSecondary} size={14} />
+        </View>
+        <ReAnimated.View style={[styles.thumb, shadows.sm, { backgroundColor: c.surface }, thumb]}>
+          <ReAnimated.View style={[styles.glyph, sun]}>
+            <Icon name="sun" color={c.accent} size={17} />
+          </ReAnimated.View>
+          <ReAnimated.View style={[styles.glyph, moon]}>
+            <Icon name="moon" color={c.link} size={16} />
+          </ReAnimated.View>
         </ReAnimated.View>
       </View>
     </Pressable>
@@ -47,6 +72,11 @@ export function ThemeSwitch() {
 
 const styles = StyleSheet.create({
   hit: { minHeight: minTouch, justifyContent: 'center' },
-  track: { width: TRACK_W, height: TRACK_H, borderRadius: radius.full, borderWidth: 1, padding: INSET, justifyContent: 'center' },
+  pressed: { opacity: 0.85 },
+  track: { width: TRACK_W, height: TRACK_H, borderRadius: radius.full, borderWidth: 1, padding: PAD, justifyContent: 'center' },
+  end: { position: 'absolute', top: 0, bottom: 0, width: THUMB, alignItems: 'center', justifyContent: 'center', opacity: 0.55 },
+  left: { left: PAD },
+  right: { right: PAD },
   thumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, alignItems: 'center', justifyContent: 'center' },
+  glyph: { position: 'absolute' },
 });

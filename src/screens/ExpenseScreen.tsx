@@ -77,7 +77,7 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
     <Screen>
       {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
       {voided ? (
-        <Banner icon="trash" text={`Deleted on ${formatDay(e.deleted_at!)}${e.delete_reason ? `: ${e.delete_reason}` : ''}. It no longer counts toward balances.`} />
+        <Banner icon="trash" text={`Deleted on ${formatDay(e.deleted_at!)}${e.delete_reason ? `: ${e.delete_reason}` : ''}. Not counted in balances.`} />
       ) : null}
       <Enter style={{ gap: space.sm }}>
         <Text style={[type.title, { color: c.textPrimary }, voided && { textDecorationLine: 'line-through' }]}>{e.title}</Text>

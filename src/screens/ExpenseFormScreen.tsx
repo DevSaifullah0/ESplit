@@ -276,7 +276,7 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         <ScrollForm>
           {error ? <Banner icon="alert" tone="error" text={error} /> : null}
           {formerInvolved ? (
-            <Banner icon="alert" text="Someone in this expense has left the group. To save changes, choose a current member as payer and split only between current members." />
+            <Banner icon="alert" text="Someone here left the group. Choose current members to save." />
           ) : null}
           <AmountInput
             value={amountText}
@@ -317,7 +317,7 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
           <Enter key={mode}>
             <Section
               title={mode === 'equal' ? 'Split between' : `Amounts (${currency})`}
-              footer={mode === 'equal' ? 'Any leftover smallest unit goes to the first people in a fixed order, so totals always match.' : undefined}>
+              >
               {members.map(m => {
                 const name = `${m.profile?.display_name ?? 'Member'}${m.user_id === userId ? ' (you)' : ''}`;
                 const share = shareOf(m.user_id);

@@ -64,12 +64,12 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
   const nameOf = nameMap(data.members);
   const members = activeMembers(data.members);
   if (data.group.archived_at) {
-    return <ErrorState title="Group archived" message="This group is read-only, so no new payments can be recorded." secondaryLabel="Go back" onSecondary={() => navigation.goBack()} />;
+    return <ErrorState title="Group archived" message="This group is read-only." secondaryLabel="Go back" onSecondary={() => navigation.goBack()} />;
   }
   if (members.length < 2) {
     return (
       <Screen>
-        <EmptyState icon="users" title="Nobody to settle with yet" body="Payments are recorded between two members of the group. Invite someone first.">
+        <EmptyState icon="users" title="Nobody to settle with yet" body="Invite someone first.">
           <Button label="Invite members" icon="users" onPress={() => navigation.replace('Members', { groupId })} />
         </EmptyState>
       </Screen>
@@ -140,15 +140,12 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
 
   return (
     <Screen>
-      <Body secondary>
-        Record a payment you made outside ESplit, in cash or by bank transfer. ESplit doesn't move money; this only updates
-        the balances.
-      </Body>
+      <Body secondary>For cash or bank payments. ESplit doesn't move money.</Body>
       {saveError ? <Banner icon="alert" tone="error" text={saveError} /> : null}
 
       {suggestions.length ? (
         <Enter>
-          <Section title="Suggested payments" footer={`The fewest payments that bring everyone to zero.${rateNote ? ` ${rateNote}` : ''}`}>
+          <Section title="Suggested payments" footer={rateNote ?? undefined}>
             {suggestions.map(s => (
               <Row
                 key={`${s.from_user_id}-${s.to_user_id}`}
@@ -181,7 +178,7 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
         error={amountError}
         helper={
           debt !== undefined && amount && amount > debt
-            ? `This is more than the ${formatMoney(debt, currency)} suggested; the difference will be owed back.`
+            ? `More than the ${formatMoney(debt, currency)} owed; the rest will be owed back.`
             : (amount && approx(amount, currency, fx)) || undefined
         }
       />
@@ -308,7 +305,7 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
   if (!data.settlements.length && !pending.length) {
     return (
       <Screen>
-        <EmptyState title="No payments recorded" body="When someone pays someone back, record it from Settle up and it appears here." />
+        <EmptyState title="No payments recorded" />
       </Screen>
     );
   }
@@ -316,7 +313,7 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
   return (
     <Screen>
       {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
-      <Section title="Recorded payments" footer="These are records of payments people reported. ESplit never moves money.">
+      <Section title="Recorded payments" footer="Records only. ESplit never moves money.">
         {pending.map(i =>
           i.operation === 'record_settlement' ? (
             <Row

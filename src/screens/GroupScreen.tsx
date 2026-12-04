@@ -109,7 +109,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       scrollEventThrottle={200}>
       <SyncBanner groupId={groupId} />
       {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
-      {archived ? <Banner icon="alert" text="This group is archived. You can read it, but not add to it." /> : null}
+      {archived ? <Banner icon="alert" text="Archived. Read only." /> : null}
 
       <Enter>
         <GradientCard>
@@ -160,7 +160,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         <Section
           title="Balances"
           footer={[
-            pendingPayments.length ? `${pendingPayments.length === 1 ? '1 recorded payment is' : `${pendingPayments.length} recorded payments are`} waiting to sync and not in these balances yet.` : null,
+            pendingPayments.length ? `${pendingPayments.length === 1 ? '1 recorded payment is' : `${pendingPayments.length} recorded payments are`} waiting to sync, not counted yet.` : null,
             rateNote,
           ].filter(Boolean).join(' ') || undefined}>
           {view.rails.map(r => (
@@ -187,11 +187,11 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
 
       {expenses.length === 0 && pendingExpenses.length === 0 ? (
         activeCount < 2 ? (
-          <EmptyState title="Invite your group" body="Expenses are split between members. Invite people with a link first.">
+          <EmptyState title="Invite your group" body="Add people to start splitting.">
             <Button label="Invite members" icon="users" onPress={() => navigation.navigate('Members', { groupId })} />
           </EmptyState>
         ) : (
-          <EmptyState title="No expenses yet" body="Add the first thing someone paid for and ESplit works out who owes whom." />
+          <EmptyState title="No expenses yet" />
         )
       ) : (
         <Section title="Expenses">
