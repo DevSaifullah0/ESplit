@@ -7,7 +7,8 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInput
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { brand, fonts, minTouch, radius, shadows, space, tabular, type, useColors, useTheme } from '../theme';
-import { Banner } from './components';
+import { Banner, Check } from './components';
+import { haptic } from './haptics';
 import { Icon, IconName } from './Icon';
 import { LogoMark } from './Logo';
 import { easeOut, Reveal, shake, useReducedMotion } from './Motion';
@@ -280,6 +281,46 @@ export function SwitchLink({ lead, action, onPress }: { lead: string; action: st
   );
 }
 
+/**
+ * Required agreement on sign-up. The box toggles from anywhere on the row;
+ * the two document names open them.
+ */
+export function AgreeTerms({ agreed, onChange, error, onOpen }: {
+  agreed: boolean;
+  onChange: (agreed: boolean) => void;
+  error?: string | null;
+  onOpen: (doc: 'terms' | 'privacy') => void;
+}) {
+  const c = useColors();
+  const link = { color: c.link, fontFamily: fonts.semibold };
+  return (
+    <View style={styles.agreeWrap}>
+      <Pressable
+        onPress={() => {
+          haptic.selection();
+          onChange(!agreed);
+        }}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: agreed }}
+        accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
+        style={styles.agree}>
+        <Check on={agreed} color={c.primaryFill} invalid={!!error} />
+        <Text style={[type.callout, styles.flex, { color: c.textSecondary }]}>
+          I agree to the{' '}
+          <Text style={link} accessibilityRole="link" onPress={() => onOpen('terms')} suppressHighlighting={false}>
+            Terms of Service
+          </Text>{' '}
+          and{' '}
+          <Text style={link} accessibilityRole="link" onPress={() => onOpen('privacy')} suppressHighlighting={false}>
+            Privacy Policy
+          </Text>
+        </Text>
+      </Pressable>
+      {error ? <Text style={[type.footnote, { color: c.danger }]} accessibilityLiveRegion="polite">{error}</Text> : null}
+    </View>
+  );
+}
+
 /** Right-aligned text action inside a form ("Forgot password?"). */
 export function InlineAction({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
@@ -498,6 +539,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', padding: 4, borderRadius: radius.lg, gap: 4 },
   tab: { flex: 1, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   switch: { minHeight: minTouch + 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  agreeWrap: { gap: space.xs },
+  agree: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: minTouch },
   inline: { minHeight: minTouch, alignSelf: 'flex-end', justifyContent: 'center', marginTop: -space.sm },
   codeWrap: { gap: space.xs + 2 },
   cells: { flexDirection: 'row', gap: space.sm },

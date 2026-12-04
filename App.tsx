@@ -34,6 +34,8 @@ import { ExpenseScreen } from './src/screens/ExpenseScreen';
 import { SettlementsScreen, SettleUpScreen } from './src/screens/SettleScreens';
 import { GroupSettingsScreen, MembersScreen } from './src/screens/MembersScreens';
 import { ActivityScreen } from './src/screens/ActivityScreen';
+import { LegalScreen } from './src/screens/LegalScreen';
+import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { ContactsScreen } from './src/screens/ContactsScreen';
 import { CurrencyPickerScreen, ProfileScreen, SettingsScreen, SyncQueueScreen } from './src/screens/ProfileScreens';
 
@@ -172,6 +174,7 @@ function Screens({ signedIn }: { signedIn: boolean }) {
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
           <Stack.Screen name="SyncQueue" component={SyncQueueScreen} options={{ title: 'Waiting to sync' }} />
           <Stack.Screen name="Activity" component={ActivityScreen} options={{ title: 'Activity' }} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
           <Stack.Group screenOptions={{ presentation: 'modal' }}>
             <Stack.Screen name="CreateGroup" component={CreateGroupScreen} options={{ title: 'New group' }} />
             <Stack.Screen name="JoinGroup" component={JoinGroupScreen} options={{ title: 'Join a group' }} />
@@ -190,6 +193,11 @@ function Screens({ signedIn }: { signedIn: boolean }) {
           </Stack.Group>
         </>
       )}
+      <Stack.Screen
+        name="Legal"
+        component={LegalScreen}
+        options={({ route }) => ({ title: route.params.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Service' })}
+      />
     </Stack.Navigator>
   );
 }

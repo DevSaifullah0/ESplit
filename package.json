@@ -9,6 +9,7 @@
     "start": "react-native start",
     "test": "jest --no-watchman",
     "env": "node scripts/gen-env.js",
+    "legal": "node --no-warnings scripts/gen-legal.mts",
     "prestart": "node scripts/gen-env.js",
     "preios": "node scripts/gen-env.js",
     "preandroid": "node scripts/gen-env.js",

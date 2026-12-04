@@ -26,6 +26,10 @@ export type RootStackParamList = {
   /** Your photo, name, phone, email, password; opened from Settings. */
   Profile: undefined;
   Activity: undefined;
+  /** What other people did in your groups, newest first; opened from Home's bell. */
+  Notifications: undefined;
+  /** Privacy Policy or Terms of Service; reachable signed in or out. */
+  Legal: { doc: 'privacy' | 'terms' };
   /** Choose a group before adding an expense or recording a payment. */
   PickGroup: { action: 'expense' | 'settle' };
 };

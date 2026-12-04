@@ -23,9 +23,9 @@ import { Lockup } from '../ui/Logo';
 import { Enter } from '../ui/Motion';
 import { PhoneForm } from '../ui/PhoneForm';
 import { fonts, minTouch, radius, space, type, useColors } from '../theme';
+import { SUPPORT_EMAIL } from '../legal/documents';
 import { formatDay } from './groupData';
 
-const SUPPORT_EMAIL = 'saifullahshaikh634@gmail.com';
 
 export function SettingsScreen() {
   const c = useColors();
@@ -101,7 +101,7 @@ export function SettingsScreen() {
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
 
       <Enter index={1}>
-        <Section title="Preferences" footer="Your default currency is where new groups start, and what other currencies are estimated in. Switch light or dark from Home.">
+        <Section title="Preferences">
           <Row
             title="Default currency"
             left={<Icon name="wallet" color={c.link} size={22} />}
@@ -114,7 +114,7 @@ export function SettingsScreen() {
       </Enter>
 
       <Enter index={2}>
-        <Section title="Notifications" footer="Get a notification when someone adds an expense to one of your groups. Change it in your phone's settings.">
+        <Section title="Notifications">
           <Row
             title="Expense notifications"
             left={<Icon name="bell" color={c.link} size={22} />}
@@ -159,6 +159,13 @@ export function SettingsScreen() {
       </Enter>
 
       <Enter index={4}>
+        <Section title="Legal">
+          <Row title="Privacy Policy" onPress={() => nav.navigate('Legal', { doc: 'privacy' })} chevron />
+          <Row title="Terms of Service" onPress={() => nav.navigate('Legal', { doc: 'terms' })} chevron />
+        </Section>
+      </Enter>
+
+      <Enter index={5}>
         <Section>
           <Row
             title="Sign out"
@@ -251,7 +258,7 @@ export function ProfileScreen() {
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
 
       <Enter index={1}>
-        <Section title="Account" footer="Your name is shown to people in your groups. Your number is never shown; it only lets friends who have it find you.">
+        <Section title="Account" footer="Your number is never shown to anyone.">
           <Row
             title="Name"
             left={<Icon name="person" color={c.link} size={22} />}
@@ -352,7 +359,7 @@ export function ProfileScreen() {
       </Enter>
 
       <Enter index={2}>
-        <Section footer="Deleting your account removes your login and personal details for good. You need a zero balance in every group first.">
+        <Section footer="Settle up in every group first. This can't be undone.">
           <Row
             title="Delete account"
             left={<Icon name="alert" color={c.danger} size={22} />}
@@ -558,7 +565,7 @@ export function CurrencyPickerScreen({ navigation, route }: ScreenProps<'Currenc
         initialNumToRender={20}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space['3xl'] }}
         ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: c.border, marginLeft: space.lg }} />}
-        ListEmptyComponent={<EmptyState title="No match" body="Try a currency code like PKR or a name like Euro." />}
+        ListEmptyComponent={<EmptyState title="No match" body="Try a code like PKR or a name like Euro." />}
         renderItem={({ item }) => {
           const on = item.code === selected;
           return (
@@ -585,14 +592,14 @@ export function SyncQueueScreen({ navigation }: ScreenProps<'SyncQueue'>) {
   if (!items.length) {
     return (
       <Screen>
-        <EmptyState title="Everything is synced" body="Expenses and payments you add offline wait here until they reach the server." />
+        <EmptyState title="Everything is synced" body="Nothing waiting." />
       </Screen>
     );
   }
   return (
     <Screen>
-      {!online ? <Banner icon="offline" text="You're offline. These will sync automatically when you're back." /> : null}
-      <Section title="Waiting to sync" footer="Saved on this phone. Failed entries are kept until you fix or discard them.">
+      {!online ? <Banner icon="offline" text="Offline. These sync when you're back." /> : null}
+      <Section title="Waiting to sync">
         {items.map(i => {
           const isExpense = i.operation === 'create_expense';
           const title = isExpense && i.operation === 'create_expense' ? i.payload.title : 'Payment';

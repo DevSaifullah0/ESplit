@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ScreenProps } from '../navigation/types';
 import { emailProblem, MIN_PASSWORD, MAX_NAME, signUpProblems } from '../domain/validation';
 import { AuthFailureError, useAuth } from '../state/auth';
-import { AuthEntry, AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
+import { AgreeTerms, AuthEntry, AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
 import { Banner, Button, TextField } from '../ui/components';
 import { easeOut, Reveal, useReducedMotion } from '../ui/Motion';
 import { LogoMark } from '../ui/Logo';
@@ -112,8 +112,7 @@ export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
           </Reveal>
           <Reveal order={2}>
             <Text style={[type.body, { color: '#C9D6CF' }]}>
-              Add what you paid, split it equally or by exact amounts, and see who owes whom. Works offline and syncs when
-              you're back.
+              Split costs with friends and see who owes whom, even offline.
             </Text>
           </Reveal>
         </View>
@@ -207,6 +206,7 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [attempted, setAttempted] = useState(false);
   const { busy, error, run } = useSubmit();
@@ -215,7 +215,7 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
   const touch = (k: string) => () => setTouched(t => ({ ...t, [k]: true }));
   const submit = () => {
     setAttempted(true);
-    if (Object.values(problems).some(Boolean)) {
+    if (Object.values(problems).some(Boolean) || !agreed) {
       return;
     }
     run(async () => {
@@ -295,6 +295,13 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
           { label: `At least ${MIN_PASSWORD} characters`, met: password.trim().length > 0 && password.length >= MIN_PASSWORD },
           { label: 'Passwords match', met: confirm.length > 0 && confirm === password },
         ]}
+      />
+      <AgreeTerms
+        key="terms"
+        agreed={agreed}
+        onChange={setAgreed}
+        error={attempted && !agreed ? 'Agree to the terms to create an account.' : null}
+        onOpen={doc => navigation.navigate('Legal', { doc })}
       />
       <Button key="submit" label="Create account" busy={busy} onPress={submit} />
     </AuthEntry>

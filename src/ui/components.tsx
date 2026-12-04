@@ -756,10 +756,10 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
   );
 }
 
-export function Check({ on, color }: { on: boolean; color: string }) {
+export function Check({ on, color, invalid }: { on: boolean; color: string; invalid?: boolean }) {
   const c = useColors();
   return (
-    <View style={[styles.check, { borderColor: on ? color : c.rail, backgroundColor: on ? color : 'transparent' }]}>
+    <View style={[styles.check, { borderColor: on ? color : invalid ? c.danger : c.rail, backgroundColor: on ? color : 'transparent' }]}>
       {on ? (
         <Reanimated.View entering={ZoomIn.springify().damping(14).stiffness(320)}>
           <Icon name="check" color={c.onPrimary} size={16} />
@@ -812,7 +812,7 @@ export function EmptyState({
   settled,
 }: {
   title: string;
-  body: string;
+  body?: string;
   children?: React.ReactNode;
   icon?: IconName;
   settled?: boolean;
@@ -829,7 +829,7 @@ export function EmptyState({
         {glyph ? <Icon name={glyph} color={settled ? c.success : c.link} size={28} /> : <LogoMark size={34} tone={scheme === 'dark' ? 'onDark' : 'onLight'} />}
       </Reanimated.View>
       <Text style={[type.title2, styles.centerText, { color: c.textPrimary }]}>{title}</Text>
-      <Text style={[type.callout, styles.centerText, styles.measure, { color: c.textSecondary }]}>{body}</Text>
+      {body ? <Text style={[type.callout, styles.centerText, styles.measure, { color: c.textSecondary }]}>{body}</Text> : null}
       {children ? <View style={styles.emptyActions}>{children}</View> : null}
     </Reanimated.View>
   );
