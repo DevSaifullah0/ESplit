@@ -17,19 +17,18 @@ import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { pickPhoto } from '../ui/pickPhoto';
 import {
-  Avatar, Banner, Button, EmptyState, Row, Screen, Section, Segmented, Skeleton, TabScreen, Tag, TextField,
+  Avatar, Banner, Button, EmptyState, Row, Screen, Section, Skeleton, TabScreen, Tag, TextField,
 } from '../ui/components';
 import { Lockup } from '../ui/Logo';
 import { Enter } from '../ui/Motion';
 import { PhoneForm } from '../ui/PhoneForm';
-import { fonts, minTouch, radius, space, ThemeMode, type, useColors, useTheme } from '../theme';
+import { fonts, minTouch, radius, space, type, useColors } from '../theme';
 import { formatDay } from './groupData';
 
 const SUPPORT_EMAIL = 'saifullahshaikh634@gmail.com';
 
 export function SettingsScreen() {
   const c = useColors();
-  const { mode, setMode } = useTheme();
   const { profile, userId, session, refreshProfile, signOut } = useAuth();
   const { items } = useSync();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -102,7 +101,7 @@ export function SettingsScreen() {
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
 
       <Enter index={1}>
-        <Section title="Preferences" footer="Your default currency is where new groups start, and what other currencies are estimated in.">
+        <Section title="Preferences" footer="Your default currency is where new groups start, and what other currencies are estimated in. Switch light or dark from Home.">
           <Row
             title="Default currency"
             left={<Icon name="wallet" color={c.link} size={22} />}
@@ -111,19 +110,6 @@ export function SettingsScreen() {
             chevron
             accessibilityLabel={`Default currency, ${getCurrency(currency).name}`}
           />
-          <View style={styles.editor}>
-            <Text style={[type.body, { color: c.textPrimary, fontFamily: fonts.medium }]}>Theme</Text>
-            <Segmented<ThemeMode>
-              label="Theme"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'system', label: 'System', icon: 'device' },
-                { value: 'light', label: 'Light', icon: 'sun' },
-                { value: 'dark', label: 'Dark', icon: 'moon' },
-              ]}
-            />
-          </View>
         </Section>
       </Enter>
 

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ActivityEvent, fetchActivity } from '../data/api';
 import { formatMoney, toMinor } from '../domain/money';
 import type { RootStackParamList } from '../navigation/types';
+import { markActivitySeen } from '../state/activitySeen';
 import { useAuth } from '../state/auth';
 import { usePager } from '../state/usePager';
 import { useResource } from '../state/useResource';
@@ -63,6 +64,13 @@ export function ActivityScreen() {
     },
     userId ?? '',
   );
+  // Opening Activity clears Home's bell, up to the newest event shown here.
+  const newest = data?.events[0]?.created_at;
+  useEffect(() => {
+    if (userId && newest) {
+      markActivitySeen(userId, newest);
+    }
+  }, [userId, newest]);
 
   if (loading && !data) {
     return <Loading label="Loading activity" />;

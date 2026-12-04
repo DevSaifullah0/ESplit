@@ -12,6 +12,7 @@ import { fetchActivity, fetchGroups, GroupSummary } from '../data/api';
 import { DEFAULT_CURRENCY } from '../domain/currencies';
 import { formatMoney, toMinor } from '../domain/money';
 import type { RootStackParamList } from '../navigation/types';
+import { useUnreadActivity } from '../state/activitySeen';
 import { useAuth } from '../state/auth';
 import { approx, toHome, useFx } from '../state/fx';
 import { useStartAction } from '../state/startAction';
@@ -25,6 +26,7 @@ import {
 import { SyncBanner } from '../ui/SyncBanner';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
+import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { fonts, radius, space, tabular, type, useColors } from '../theme';
 import { describeEvent } from './ActivityScreen';
 import { Totals, totalsByCurrency } from '../domain/insights';
@@ -170,6 +172,29 @@ function GroupRow({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
 const GROUP_ROW_H = 78;
 const GROUPS_VISIBLE = 4;
 
+/** Opens Activity; the badge counts what other people did since it was last opened. */
+function NotificationBell({ count, onPress }: { count: number; onPress: () => void }) {
+  const c = useColors();
+  const label = count > 9 ? '9+' : String(count);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={count > 0 ? `Notifications, ${count} new` : 'Notifications'}
+      hitSlop={4}
+      style={({ pressed }) => [styles.bell, { backgroundColor: c.surface, borderColor: c.border }, pressed && styles.pressed]}>
+      <Icon name="bell" color={c.textPrimary} size={22} />
+      {count > 0 ? (
+        <View style={[styles.badge, { backgroundColor: c.primaryFill, borderColor: c.background }]}>
+          <Text style={[styles.badgeText, tabular, { color: c.onPrimary }]} allowFontScaling={false}>
+            {label}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 export function HomeScreen() {
   const c = useColors();
   const nav = useNavigation<Nav>();
@@ -177,6 +202,7 @@ export function HomeScreen() {
   const { profile, userId } = useAuth();
   const groupsRes = useResource('groups', fetchGroups);
   const activityRes = useResource('activity', fetchActivity);
+  const unread = useUnreadActivity(userId, activityRes.data?.events);
   const groups = useMemo(() => groupsRes.data ?? [], [groupsRes.data]);
   const active = groups.filter(g => !g.archived_at);
   const totals = useMemo(() => totalsByCurrency(groups), [groups]);
@@ -200,9 +226,13 @@ export function HomeScreen() {
       eyebrow={greeting()}
       title={firstName ?? 'Welcome'}
       right={
-        <Pressable onPress={() => nav.navigate('Profile')} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
-          <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} photo={profile?.avatar_url} />
-        </Pressable>
+        <View style={styles.headActions}>
+          <ThemeSwitch />
+          <NotificationBell count={unread} onPress={() => nav.navigate('Activity')} />
+          <Pressable onPress={() => nav.navigate('Profile')} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
+            <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} photo={profile?.avatar_url} />
+          </Pressable>
+        </View>
       }
       refreshControl={<RefreshControl refreshing={groupsRes.refreshing} onRefresh={refresh} tintColor={c.link} />}>
       <SyncBanner />
@@ -281,6 +311,14 @@ export function HomeScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { transform: [{ scale: 0.98 }] },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // Same 44pt circle as the avatar beside it.
+  bell: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute', top: -3, right: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2,
+    paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center',
+  },
+  badgeText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14 },
   heroAmount: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 44, letterSpacing: -0.8, marginTop: space.xs },
   heroSplit: { flexDirection: 'row', alignItems: 'center', marginTop: space.lg, paddingTop: space.lg, borderTopWidth: StyleSheet.hairlineWidth, gap: space.lg },
   heroDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },

@@ -11,6 +11,7 @@ import { initSupabase } from './src/data/supabase';
 import { AuthProvider, useAuth } from './src/state/auth';
 import { FxProvider } from './src/state/fx';
 import { useStartAction } from './src/state/startAction';
+import { invalidate } from './src/state/invalidate';
 import { usePushNotifications, type PushTarget } from './src/state/push';
 import { SyncProvider } from './src/state/sync';
 import { FloatingTabBar } from './src/ui/TabBar';
@@ -130,7 +131,11 @@ function openExpense(t: PushTarget, tries = 0) {
 function PushNotifications() {
   const { userId } = useAuth();
   const toast = useToast();
-  usePushNotifications(userId, openExpense, text => toast(text));
+  usePushNotifications(userId, openExpense, text => {
+    toast(text);
+    // So Home's bell counts it straight away.
+    invalidate('activity');
+  });
   return null;
 }
 

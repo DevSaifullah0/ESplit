@@ -22,7 +22,8 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 ## Theme
 - `ThemeProvider` stores the mode (`system`, `light` or `dark`) in the local kv table under `theme_mode`.
 - It applies the mode with `Appearance.setColorScheme`, so alerts and keyboards follow it too.
-- The control is Settings → Preferences → Theme. Switching takes effect immediately, with no restart.
+- The control is `ThemeSwitch` (`src/ui/ThemeSwitch.tsx`) in the Home header: a 56×32 track whose thumb carries the sun or the moon and slides on the `slide` spring. It shows the scheme in effect and sets `light` or `dark`; until it is first used the app follows the system. Switching takes effect immediately, with no restart.
+- **Home header**, right of the name: theme switch, notification bell, profile photo. The bell is a 44 pt circle that opens Activity; an emerald badge counts events by other people since Activity was last opened on this phone (`src/state/activitySeen.ts`, kept per account in kv), showing `9+` past nine. Emerald, not red, because red means "you owe" here. A push that arrives while the app is open refreshes the count.
 
 ## Type (`src/theme/typography.ts`)
 - The typeface is Inter at 400, 500, 600 and 700, bundled under `src/assets/fonts` and linked for iOS and Android.
@@ -72,7 +73,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - Sizes: 46 on Home rows, 44 in group lists, 40 in the group hero, 72 in the editor.
 
 ## Profile photo
-- The Settings tab opens on a profile row (56 pt photo, name, email) that pushes the Profile screen; Settings holds preferences, sync and history, help and Sign out. Profile holds everything about you: photo, name, phone, email, password, and Delete account last, apart. Profile opens on a centred 96 pt photo (or the coloured initial) with a camera badge, then the name and email. Tapping it opens the photo library when there is no photo, or offers "Choose a new photo / Remove photo". Uses the same picker limits as group photos (`src/ui/pickPhoto.ts`).
+- The Settings tab opens on a profile row (56 pt photo, name, email) that pushes the Profile screen; Settings holds the default currency, notifications, sync and history, help and Sign out. Profile holds everything about you: photo, name, phone, email, password, and Delete account last, apart. Profile opens on a centred 96 pt photo (or the coloured initial) with a camera badge, then the name and email. Tapping it opens the photo library when there is no photo, or offers "Choose a new photo / Remove photo". Uses the same picker limits as group photos (`src/ui/pickPhoto.ts`).
 - Photos live in the private `avatars` bucket under the person's own folder and are visible only to people who share a group with them. `Avatar` takes an optional `photo` and falls back to the initial if the link fails; Home, members, the expense split list and settle-up pass it.
 
 ## Lists and pagination
