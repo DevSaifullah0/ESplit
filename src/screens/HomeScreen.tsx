@@ -200,7 +200,7 @@ export function HomeScreen() {
       eyebrow={greeting()}
       title={firstName ?? 'Welcome'}
       right={
-        <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Profile' } as never)} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
+        <Pressable onPress={() => nav.navigate('Profile')} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
           <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} photo={profile?.avatar_url} />
         </Pressable>
       }

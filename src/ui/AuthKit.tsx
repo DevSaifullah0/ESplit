@@ -4,7 +4,7 @@
 // light and dark stay paired.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputInstance, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { brand, fonts, minTouch, radius, shadows, space, tabular, type, useColors, useTheme } from '../theme';
 import { Banner } from './components';
@@ -123,6 +123,143 @@ export function AuthScaffold({
           {footer ? <Reveal order={items.length + 2}>{footer}</Reveal> : null}
         </ScrollView>
       </SafeAreaView>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- sign in / sign up
+
+export type EntryMode = 'signIn' | 'signUp';
+
+/** Back button for the dark brand panel. */
+function HeroBack({ onPress }: { onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      hitSlop={6}
+      style={({ pressed }) => [styles.back, styles.heroBack, pressed && styles.pressed]}>
+      <Icon name="back" color={c.onHero} size={22} />
+    </Pressable>
+  );
+}
+
+/** "Sign in | Create account": two tabs at the head of the form sheet. */
+function EntryTabs({ mode, onSwitch }: { mode: EntryMode; onSwitch: (to: EntryMode) => void }) {
+  const c = useColors();
+  // The selected tab is always the lighter one, as on a native segmented control.
+  const dark = useTheme().scheme === 'dark';
+  const track = dark ? c.surface : c.surfaceMuted;
+  const thumb = dark ? c.surfaceMuted : c.surface;
+  const tabs: { key: EntryMode; label: string }[] = [
+    { key: 'signIn', label: 'Sign in' },
+    { key: 'signUp', label: 'Create account' },
+  ];
+  return (
+    <View style={[styles.tabs, { backgroundColor: track }]} accessibilityRole="tablist">
+      {tabs.map(t => {
+        const on = t.key === mode;
+        return (
+          <Pressable
+            key={t.key}
+            onPress={() => !on && onSwitch(t.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.tab, on && [shadows.sm, { backgroundColor: thumb, shadowColor: c.shadow }]]}>
+            <Text style={[type.callout, { color: on ? c.textPrimary : c.textSecondary, fontFamily: on ? fonts.semibold : fonts.medium }]}>
+              {t.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * The way into the app. The Welcome screen's deep-emerald brand panel carries
+ * the coin and the greeting; the form rises over it on a sheet that follows the
+ * light/dark theme, headed by Sign in / Create account tabs.
+ */
+export function AuthEntry({
+  mode,
+  title,
+  subtitle,
+  onBack,
+  onSwitch,
+  error,
+  notice,
+  children,
+}: {
+  mode: EntryMode;
+  title: string;
+  subtitle: string;
+  onBack?: () => void;
+  onSwitch: (to: EntryMode) => void;
+  error?: string | null;
+  notice?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const c = useColors();
+  const items = React.Children.toArray(children);
+  return (
+    <View style={[styles.flex, { backgroundColor: c.background }]}>
+      <ScrollView
+        contentContainerStyle={styles.entry}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <Svg style={StyleSheet.absoluteFill} accessible={false} pointerEvents="none">
+            <Defs>
+              <LinearGradient id="entryV" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={c.heroFrom} />
+                <Stop offset="1" stopColor={brand.deepEmerald} />
+              </LinearGradient>
+              <RadialGradient id="entryGlow" cx="0.88" cy="0.05" r="0.95">
+                <Stop offset="0" stopColor={brand.mint} stopOpacity={0.24} />
+                <Stop offset="1" stopColor={brand.mint} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#entryV)" />
+            <Rect width="100%" height="100%" fill="url(#entryGlow)" />
+          </Svg>
+          <SafeAreaView edges={['top']} style={styles.heroInner}>
+            <View style={styles.topBar}>{onBack ? <HeroBack onPress={onBack} /> : null}</View>
+            <Reveal>
+              <LogoMark size={52} tone="onDark" />
+            </Reveal>
+            <Reveal order={1} style={styles.heading}>
+              <Text style={[styles.title, { color: c.onHero }]} accessibilityRole="header">
+                {title}
+              </Text>
+              <Text style={[type.body, { color: c.onHeroSecondary }]}>{subtitle}</Text>
+            </Reveal>
+          </SafeAreaView>
+        </View>
+
+        <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: c.background }]}>
+          <Reveal order={2}>
+            <EntryTabs mode={mode} onSwitch={onSwitch} />
+          </Reveal>
+          {notice}
+          {error ? (
+            <Reveal key={error} distance={6}>
+              <Banner icon="alert" tone="error" text={error} />
+            </Reveal>
+          ) : null}
+          <View style={styles.form}>
+            {items.map((child, i) => (
+              <Reveal key={(child as React.ReactElement).key ?? i} order={i + 3}>
+                {child}
+              </Reveal>
+            ))}
+          </View>
+        </SafeAreaView>
+      </ScrollView>
     </View>
   );
 }
@@ -314,6 +451,9 @@ export function PasswordChecks({ rules }: { rules: { label: string; met: boolean
   );
 }
 
+/** How far the form sheet rises over the brand panel. */
+const SHEET_OVERLAP = 28;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
@@ -341,6 +481,22 @@ const styles = StyleSheet.create({
   heading: { gap: space.sm, marginBottom: space.xs },
   title: { ...type.largeTitle, fontSize: 32, lineHeight: 38, letterSpacing: -0.9 },
   form: { gap: space.lg },
+  entry: { flexGrow: 1 },
+  hero: { overflow: 'hidden' },
+  heroInner: { paddingHorizontal: space['2xl'], paddingBottom: space['2xl'] + SHEET_OVERLAP, gap: space.lg },
+  heroBack: { backgroundColor: '#FFFFFF1F', borderColor: '#FFFFFF2E' },
+  sheet: {
+    flexGrow: 1,
+    marginTop: -SHEET_OVERLAP,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: space['2xl'],
+    paddingTop: space.xl,
+    paddingBottom: space.lg,
+    gap: space.xl,
+  },
+  tabs: { flexDirection: 'row', padding: 4, borderRadius: radius.lg, gap: 4 },
+  tab: { flex: 1, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   switch: { minHeight: minTouch + 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   inline: { minHeight: minTouch, alignSelf: 'flex-end', justifyContent: 'center', marginTop: -space.sm },
   codeWrap: { gap: space.xs + 2 },

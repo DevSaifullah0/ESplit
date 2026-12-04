@@ -6,9 +6,12 @@ import {
   Animated,
   Easing,
   Image,
+  Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  ScrollViewInstance,
   ScrollViewProps,
   StyleProp,
   StyleSheet,
@@ -55,20 +58,81 @@ export function Screen({
   ...rest
 }: ScrollViewProps & { contentStyle?: ViewStyle; tabBar?: boolean }) {
   const c = useColors();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const height = useRef(0);
+  // Where this screen starts in the window (below the header). Keyboard
+  // padding is measured from the window, so it needs this offset.
+  const frame = useRef<React.ComponentRef<typeof View>>(null);
+  const [top, setTop] = useState(0);
+
+  // iOS insets the scroll view for the keyboard and keeps the focused field in
+  // view itself. Android draws edge to edge, where adjustResize no longer
+  // shrinks the window: pad for the keyboard below, then scroll the focused
+  // field into the space that's left.
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      // Give the padding a moment to shrink the scroll view first.
+      timer = setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput();
+        const inner = scroll.current?.getInnerViewRef();
+        if (!input || !inner) {
+          return;
+        }
+        input.measureLayout(
+          inner,
+          (_x, y, _w, h) => {
+            const seenFrom = offset.current;
+            const seenTo = seenFrom + height.current - space.xl;
+            if (y < seenFrom || y + h > seenTo) {
+              scroll.current?.scrollTo({ y: Math.max(0, y + h - height.current + space['3xl']), animated: true });
+            }
+          },
+          () => {},
+        );
+      }, 120);
+    });
+    return () => {
+      sub.remove();
+      clearTimeout(timer);
+    };
+  }, []);
+
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={[
-        { padding: space.lg, paddingBottom: tabBar ? TAB_BAR_CLEARANCE : space['5xl'], gap: space['2xl'] },
-        contentStyle,
-      ]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
-      contentInsetAdjustmentBehavior="automatic"
-      {...rest}>
-      {children}
-    </ScrollView>
+    <View
+      ref={frame}
+      style={styles.flex}
+      onLayout={() => frame.current?.measureInWindow((_x, y) => setTop(y))}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" enabled={Platform.OS === 'android'} keyboardVerticalOffset={top}>
+        <ScrollView
+          ref={scroll}
+          style={{ backgroundColor: c.background }}
+          contentContainerStyle={[
+            { padding: space.lg, paddingBottom: tabBar ? TAB_BAR_CLEARANCE : space['5xl'], gap: space['2xl'] },
+            contentStyle,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+          contentInsetAdjustmentBehavior="automatic"
+          scrollEventThrottle={16}
+          {...rest}
+          onScroll={e => {
+            offset.current = e.nativeEvent.contentOffset.y;
+            rest.onScroll?.(e);
+          }}
+          onLayout={e => {
+            height.current = e.nativeEvent.layout.height;
+            rest.onLayout?.(e);
+          }}>
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -188,6 +252,7 @@ export function Row({
   accessibilityLabel,
   accessibilityHint,
   titleStyle,
+  checked,
 }: {
   title: string;
   subtitle?: string;
@@ -198,6 +263,8 @@ export function Row({
   accessibilityLabel?: string;
   accessibilityHint?: string;
   titleStyle?: StyleProp<TextStyle>;
+  /** Makes the row a checkbox for screen readers (multi-select lists). */
+  checked?: boolean;
 }) {
   const c = useColors();
   const body = (
@@ -221,7 +288,8 @@ export function Row({
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       android_ripple={{ color: c.surfaceMuted }}

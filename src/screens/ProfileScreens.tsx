@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActionSheetIOS, ActivityIndicator, Alert, AppState, FlatList, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { getMyPhone, removeAvatar, updateProfile, uploadAvatar } from '../data/api';
 import { CURRENCIES, Currency, currencySymbol, getCurrency } from '../domain/currencies';
@@ -8,8 +8,10 @@ import { toAppError } from '../domain/errors';
 import { formatMoney, toMinor } from '../domain/money';
 import type { RootStackParamList, ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
+import { notificationsEnabled } from '../state/push';
 import { useResource } from '../state/useResource';
 import { useSync } from '../state/sync';
+import { EmailForm, PasswordForm } from '../ui/AccountForms';
 import { useToast } from '../ui/Toast';
 import { haptic } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
@@ -23,46 +25,39 @@ import { PhoneForm } from '../ui/PhoneForm';
 import { fonts, minTouch, radius, space, ThemeMode, type, useColors, useTheme } from '../theme';
 import { formatDay } from './groupData';
 
-export function ProfileScreen() {
+const SUPPORT_EMAIL = 'saifullahshaikh634@gmail.com';
+
+export function SettingsScreen() {
   const c = useColors();
   const { mode, setMode } = useTheme();
-  const { profile, userId, refreshProfile, signOut } = useAuth();
+  const { profile, userId, session, refreshProfile, signOut } = useAuth();
   const { items } = useSync();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
   const picked = (route.params as { pickedCurrency?: string } | undefined)?.pickedCurrency;
-  const [name, setName] = useState(profile?.display_name ?? '');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<null | 'name' | 'phone'>(null);
   const toast = useToast();
-  const phone = useResource('phone', getMyPhone);
+  const [notifications, setNotifications] = useState<boolean | null>(null);
 
-  useEffect(() => setName(profile?.display_name ?? ''), [profile?.display_name]);
-
-  const save = async (fields: { display_name?: string; default_currency?: string }, done: string) => {
-    if (!userId || busy) {
-      return false;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await updateProfile(userId, fields);
-      await refreshProfile();
-      toast(done);
-      return true;
-    } catch (e) {
-      setError(toAppError(e).userMessage);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Re-check on focus and on return from system settings, where it's changed.
+  useFocusEffect(
+    useCallback(() => {
+      const check = () => notificationsEnabled().then(setNotifications, () => setNotifications(false));
+      check();
+      const sub = AppState.addEventListener('change', s => s === 'active' && check());
+      return () => sub.remove();
+    }, []),
+  );
 
   useEffect(() => {
-    if (picked && profile && picked !== profile.default_currency) {
-      save({ default_currency: picked }, `Default currency set to ${picked}`);
+    if (!userId || !picked || !profile || picked === profile.default_currency) {
+      return;
     }
+    setError(null);
+    updateProfile(userId, { default_currency: picked })
+      .then(refreshProfile)
+      .then(() => toast(`Default currency set to ${picked}`))
+      .catch(e => setError(toAppError(e).userMessage));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked]);
 
@@ -81,14 +76,189 @@ export function ProfileScreen() {
     );
   };
 
+  const contactSupport = () =>
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('ESplit help')}`).catch(() =>
+      Alert.alert('Contact support', `Email us at ${SUPPORT_EMAIL}.`),
+    );
+
+  const name = profile?.display_name ?? '';
+  const email = session?.user.email ?? '';
+
+  return (
+    <TabScreen title="Settings">
+      <Enter>
+        <Section>
+          <Row
+            title={name}
+            subtitle={email}
+            left={<Avatar userId={userId ?? 'me'} name={name || '?'} size={56} ring={c.surface} photo={profile?.avatar_url} />}
+            onPress={() => nav.navigate('Profile')}
+            chevron
+            accessibilityLabel={`Profile, ${name}, ${email}`}
+            accessibilityHint="Your photo, name, phone, email and password"
+          />
+        </Section>
+      </Enter>
+      {error ? <Banner icon="alert" tone="error" text={error} /> : null}
+
+      <Enter index={1}>
+        <Section title="Preferences" footer="Your default currency is where new groups start, and what other currencies are estimated in.">
+          <Row
+            title="Default currency"
+            left={<Icon name="wallet" color={c.link} size={22} />}
+            right={<Value text={`${currency} · ${currencySymbol(currency)}`} />}
+            onPress={() => nav.navigate('CurrencyPicker', { selected: currency, returnTo: 'Settings' })}
+            chevron
+            accessibilityLabel={`Default currency, ${getCurrency(currency).name}`}
+          />
+          <View style={styles.editor}>
+            <Text style={[type.body, { color: c.textPrimary, fontFamily: fonts.medium }]}>Theme</Text>
+            <Segmented<ThemeMode>
+              label="Theme"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'system', label: 'System', icon: 'device' },
+                { value: 'light', label: 'Light', icon: 'sun' },
+                { value: 'dark', label: 'Dark', icon: 'moon' },
+              ]}
+            />
+          </View>
+        </Section>
+      </Enter>
+
+      <Enter index={2}>
+        <Section title="Notifications" footer="Get a notification when someone adds an expense to one of your groups. Change it in your phone's settings.">
+          <Row
+            title="Expense notifications"
+            left={<Icon name="bell" color={c.link} size={22} />}
+            right={notifications === null ? null : <Value text={notifications ? 'On' : 'Off'} muted={!notifications} />}
+            onPress={() => Linking.openSettings()}
+            chevron
+            accessibilityLabel={`Expense notifications, ${notifications ? 'on' : 'off'}`}
+            accessibilityHint="Opens ESplit in your phone's settings"
+          />
+        </Section>
+      </Enter>
+
+      <Enter index={2}>
+        <Section title="Sync and history">
+          <Row
+            title="Waiting to sync"
+            left={<Icon name="cloud" color={c.link} size={22} />}
+            right={items.length ? <Tag label={`${items.length}`} tone={items.some(i => i.status === 'failed') ? 'failed' : 'pending'} /> : <Tag label="All synced" tone="muted" />}
+            onPress={() => nav.navigate('SyncQueue')}
+            chevron
+          />
+          <Row
+            title="All activity"
+            left={<Icon name="clock" color={c.link} size={22} />}
+            onPress={() => nav.navigate('Activity')}
+            chevron
+          />
+        </Section>
+      </Enter>
+
+      <Enter index={3}>
+        <Section title="Help">
+          <Row
+            title="Contact support"
+            subtitle={SUPPORT_EMAIL}
+            left={<Icon name="mail" color={c.link} size={22} />}
+            onPress={contactSupport}
+            chevron
+            accessibilityHint="Opens your email app"
+          />
+        </Section>
+      </Enter>
+
+      <Enter index={4}>
+        <Section>
+          <Row
+            title="Sign out"
+            left={<Icon name="logout" color={c.danger} size={22} />}
+            titleStyle={{ color: c.danger }}
+            onPress={doSignOut}
+          />
+        </Section>
+      </Enter>
+
+      <View style={styles.footer}>
+        <Lockup size={22} />
+        <Text style={[type.footnote, { color: c.textSecondary }]}>Split Smart. Live Better.</Text>
+      </View>
+    </TabScreen>
+  );
+}
+
+/** Everything about you: photo, name, phone, email, password, and deleting the account. */
+export function ProfileScreen() {
+  const c = useColors();
+  const { profile, userId, session, refreshProfile, deleteAccount } = useAuth();
+  const [name, setName] = useState(profile?.display_name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<null | 'name' | 'phone' | 'email' | 'password'>(null);
+  const toast = useToast();
+  const phone = useResource('phone', getMyPhone);
+
+  useEffect(() => setName(profile?.display_name ?? ''), [profile?.display_name]);
+
+  const save = async (fields: { display_name?: string }, done: string) => {
+    if (!userId || busy) {
+      return false;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await updateProfile(userId, fields);
+      await refreshProfile();
+      toast(done);
+      return true;
+    } catch (e) {
+      setError(toAppError(e).userMessage);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete your account?',
+      "This can't be undone. Your login, email, phone number and photo are removed. Expenses you shared stay in your groups under \"Deleted user\" so everyone's balances stay correct.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteAccount();
+            } catch (e) {
+              const err = toAppError(e);
+              Alert.alert(
+                err.code === 'BALANCE_NOT_SETTLED' ? 'Settle up first' : "Couldn't delete your account",
+                err.code === 'BALANCE_NOT_SETTLED'
+                  ? 'You still owe or are owed money in at least one group. Settle every balance to zero, then try again.'
+                  : err.userMessage,
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const email = session?.user.email ?? '';
   const phoneText = phone.data?.phone_e164 ?? null;
-  const toggle = (which: 'name' | 'phone') => {
+  const toggle = (which: 'name' | 'phone' | 'email' | 'password') => {
     haptic.tap();
     setEditing(e => (e === which ? null : which));
   };
 
   return (
-    <TabScreen title="Profile">
+    <Screen>
       <Enter>
         <ProfileHeader />
       </Enter>
@@ -152,69 +322,61 @@ export function ProfileScreen() {
               />
             </View>
           ) : null}
+          <Row
+            title="Email"
+            left={<Icon name="mail" color={c.link} size={22} />}
+            right={<Value text={email} />}
+            onPress={() => toggle('email')}
+            chevron={editing !== 'email'}
+            accessibilityLabel={`Email, ${email}`}
+            accessibilityHint={editing === 'email' ? 'Closes the editor' : 'Change the email you sign in with'}
+          />
+          {editing === 'email' ? (
+            <View style={styles.editor}>
+              <EmailForm
+                currentEmail={email}
+                onCancel={() => setEditing(null)}
+                onDone={next => {
+                  setEditing(null);
+                  toast(`Email changed to ${next}`);
+                }}
+              />
+            </View>
+          ) : null}
+          <Row
+            title="Password"
+            left={<Icon name="lock" color={c.link} size={22} />}
+            right={<Value text="Change" muted />}
+            onPress={() => toggle('password')}
+            chevron={editing !== 'password'}
+            accessibilityHint={editing === 'password' ? 'Closes the editor' : 'Change your password'}
+          />
+          {editing === 'password' ? (
+            <View style={styles.editor}>
+              <PasswordForm
+                onCancel={() => setEditing(null)}
+                onDone={() => {
+                  setEditing(null);
+                  toast('Password changed');
+                }}
+              />
+            </View>
+          ) : null}
         </Section>
       </Enter>
 
       <Enter index={2}>
-        <Section title="Preferences" footer="Your default currency is where new groups start, and what other currencies are estimated in.">
+        <Section footer="Deleting your account removes your login and personal details for good. You need a zero balance in every group first.">
           <Row
-            title="Default currency"
-            left={<Icon name="wallet" color={c.link} size={22} />}
-            right={<Value text={`${currency} · ${currencySymbol(currency)}`} />}
-            onPress={() => nav.navigate('CurrencyPicker', { selected: currency, returnTo: 'Profile' })}
-            chevron
-            accessibilityLabel={`Default currency, ${getCurrency(currency).name}`}
-          />
-          <View style={styles.editor}>
-            <Text style={[type.body, { color: c.textPrimary, fontFamily: fonts.medium }]}>Theme</Text>
-            <Segmented<ThemeMode>
-              label="Theme"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'system', label: 'System', icon: 'device' },
-                { value: 'light', label: 'Light', icon: 'sun' },
-                { value: 'dark', label: 'Dark', icon: 'moon' },
-              ]}
-            />
-          </View>
-        </Section>
-      </Enter>
-
-      <Enter index={3}>
-        <Section title="Sync and history">
-          <Row
-            title="Waiting to sync"
-            left={<Icon name="cloud" color={c.link} size={22} />}
-            right={items.length ? <Tag label={`${items.length}`} tone={items.some(i => i.status === 'failed') ? 'failed' : 'pending'} /> : <Tag label="All synced" tone="muted" />}
-            onPress={() => nav.navigate('SyncQueue')}
-            chevron
-          />
-          <Row
-            title="All activity"
-            left={<Icon name="clock" color={c.link} size={22} />}
-            onPress={() => nav.navigate('Activity')}
-            chevron
-          />
-        </Section>
-      </Enter>
-
-      <Enter index={4}>
-        <Section footer="Deleting your account isn't available in the app yet.">
-          <Row
-            title="Sign out"
-            left={<Icon name="logout" color={c.danger} size={22} />}
+            title="Delete account"
+            left={<Icon name="alert" color={c.danger} size={22} />}
             titleStyle={{ color: c.danger }}
-            onPress={doSignOut}
+            onPress={confirmDelete}
+            accessibilityHint="Asks for confirmation first"
           />
         </Section>
       </Enter>
-
-      <View style={styles.footer}>
-        <Lockup size={22} />
-        <Text style={[type.footnote, { color: c.textSecondary }]}>Split Smart. Live Better.</Text>
-      </View>
-    </TabScreen>
+    </Screen>
   );
 }
 
@@ -381,8 +543,8 @@ export function CurrencyPickerScreen({ navigation, route }: ScreenProps<'Currenc
   }, [q]);
 
   const choose = (cur: Currency) => {
-    if (returnTo === 'Profile') {
-      navigation.popTo('Tabs', { screen: 'Profile', params: { pickedCurrency: cur.code } } as never);
+    if (returnTo === 'Settings') {
+      navigation.popTo('Tabs', { screen: 'Settings', params: { pickedCurrency: cur.code } } as never);
     } else if (returnTo === 'GroupSettings') {
       navigation.popTo('GroupSettings', { groupId: groupId!, pickedCurrency: cur.code });
     } else {

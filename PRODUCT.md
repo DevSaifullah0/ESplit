@@ -24,7 +24,8 @@ Correctness and clarity over feature count: integer minor-unit money, determinis
 ## Capabilities and Constraints
 - MVP: email/password auth, groups, invite links, equal and exact-amount custom splits, balances, suggested transfers, settlements and reversals, activity feed, offline outbox.
 - Out of scope: payments, bank links, OCR, receipts, multi-currency conversion, recurring bills, web dashboard, Google sign-in (later).
-- Undecided: account deletion process, notification preferences, deep-link invites.
+- Account deletion: in-app, zero balances required; shared history keeps a "Deleted user" entry.
+- Undecided: notification preferences, deep-link invites.
 
 ## Brand Commitments
 Name: ESplit. Tagline: "Split Smart. Live Better." Mark: a coin split into two halves (src/ui/Logo.tsx; rasters from scripts/brand/make-assets.swift). Palette: Midnight Emerald (midnight #071C17, deep emerald #103D32, emerald #1E8E65, mint #35C98A, champagne #C5A46D, soft white #F5F7F4). Typeface: Inter.

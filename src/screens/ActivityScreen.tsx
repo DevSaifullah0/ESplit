@@ -33,6 +33,7 @@ export function describeEvent(e: ActivityEvent, nameOf: (id: string) => string):
     case 'invite:revoked': return `${who} revoked an invite code`;
     case 'member:joined': return `${who} joined`;
     case 'member:left': return `${who} left`;
+    case 'member:added': return `${who} added ${nameOf(e.entity_id)}`;
     case 'member:removed': return `${who} removed ${nameOf(e.entity_id)}`;
     case 'member:role_changed': return `${who} made ${nameOf(e.entity_id)} ${m.role === 'admin' ? 'an admin' : 'a member'}`;
     case 'expense:created': return `${who} added ${title}${money(m)}`;

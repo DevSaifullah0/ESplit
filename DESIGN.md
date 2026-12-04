@@ -22,7 +22,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 ## Theme
 - `ThemeProvider` stores the mode (`system`, `light` or `dark`) in the local kv table under `theme_mode`.
 - It applies the mode with `Appearance.setColorScheme`, so alerts and keyboards follow it too.
-- The control is Profile → Appearance. Switching takes effect immediately, with no restart.
+- The control is Settings → Preferences → Theme. Switching takes effect immediately, with no restart.
 
 ## Type (`src/theme/typography.ts`)
 - The typeface is Inter at 400, 500, 600 and 700, bundled under `src/assets/fonts` and linked for iOS and Android.
@@ -50,6 +50,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
   - `TextField`: the border turns emerald on focus, and errors appear below the field.
   - `Segmented` and `Chips` for choosing between options, `Check` for checkboxes.
 - **States:** `Tag`, `Banner`, `EmptyState` (shows the coin or an icon), `Skeleton`, `Loading`, `ErrorState`.
+- **Sign in / Sign up (`AuthEntry` in `src/ui/AuthKit.tsx`):** the way into the app continues the Welcome screen: a deep-emerald brand panel (hero gradient ending on deep emerald, mint glow, coin, white title and subtitle, light status bar) in both themes, with the form on a sheet (theme background, 28 pt top corners) rising 28 pt over it. The sheet opens with Sign in / Create account tabs (the selected tab is always the lighter surface). Verify and Reset keep `AuthScaffold`.
 - **Auth (`src/ui/AuthKit.tsx`):** `AuthScaffold` (soft mint wash from the top corner, round back button, split coin or a message badge, 32pt title, staggered entrance, footer switch link), `CodeInput` (six cells over one real input, so paste and one-time-code autofill still work; auto-submits on the sixth digit; red cells and a shake on a rejected code), `PasswordChecks` (requirements that tick off live), `SwitchLink`, `InlineAction`. Auth screens hide the native header.
 - **Fields:** `TextField` takes an optional leading `icon`, and a soft emerald halo eases in around the focused field.
 - **Navigation:** `FloatingTabBar` (`src/ui/TabBar.tsx`) has four destinations plus a raised Add button. Add opens `PickGroup`, which goes straight to the form when you have only one group.
@@ -71,7 +72,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - Sizes: 46 on Home rows, 44 in group lists, 40 in the group hero, 72 in the editor.
 
 ## Profile photo
-- The Profile tab opens on a centred 96 pt photo (or the coloured initial) with a camera badge, then the name and email. Tapping it opens the photo library when there is no photo, or offers "Choose a new photo / Remove photo". Uses the same picker limits as group photos (`src/ui/pickPhoto.ts`).
+- The Settings tab opens on a profile row (56 pt photo, name, email) that pushes the Profile screen; Settings holds preferences, sync and history, help and Sign out. Profile holds everything about you: photo, name, phone, email, password, and Delete account last, apart. Profile opens on a centred 96 pt photo (or the coloured initial) with a camera badge, then the name and email. Tapping it opens the photo library when there is no photo, or offers "Choose a new photo / Remove photo". Uses the same picker limits as group photos (`src/ui/pickPhoto.ts`).
 - Photos live in the private `avatars` bucket under the person's own folder and are visible only to people who share a group with them. `Avatar` takes an optional `photo` and falls back to the initial if the link fails; Home, members, the expense split list and settle-up pass it.
 
 ## Lists and pagination
@@ -83,7 +84,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - Only `transform` and `opacity` are animated, using the native driver.
 - With reduced motion on, durations are 0 and scroll-to-index is not animated.
 - Brand surfaces share `src/ui/Motion.tsx`: `Reveal` (rise and fade, 460 ms, `bezier(0.16, 1, 0.3, 1)`, 55 ms stagger capped at six steps), `useReducedMotion` and `shake`. With reduced motion, `Reveal` fades in place without travelling.
-- Authored moments: the native launch screen is plain deep emerald, so the JS splash is the first branded frame. Its two coin halves spring in from either side with a tilt and close at the exact screen centre, two mint rings pulse out, a radial glow gathers, and the name rises in letter by letter with the tagline beneath; on exit the coin swells slightly as the layer dissolves; the Welcome sheet lifts in under the brand copy; each onboarding page settles its example card first, then its copy, and the progress pill stretches to the current step.
+- Authored moments: the native launch screen is plain deep emerald, so the JS splash is the first branded frame. Its two coin halves spring in from either side with a tilt and close at the exact screen centre, two mint rings pulse out, a radial glow gathers, and the name rises in letter by letter with the tagline beneath; the finished mark holds for 1 s; on exit the coin swells slightly as the layer dissolves; the Welcome sheet lifts in under the brand copy; each onboarding page settles its example card first, then its copy, and the progress pill stretches to the current step.
 - Product surfaces use Reanimated (UI thread) with shared tokens in `src/theme/motion.ts`:
   - Springs: `press` (tap response), `slide` (tab pill, segmented thumb), `settle`.
   - Durations: fast 160, base 260, enter 420, exit 180 ms.

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
+import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeBottomTabNavigator } from '@react-navigation/bottom-tabs/unstable';
@@ -11,12 +11,13 @@ import { initSupabase } from './src/data/supabase';
 import { AuthProvider, useAuth } from './src/state/auth';
 import { FxProvider } from './src/state/fx';
 import { useStartAction } from './src/state/startAction';
+import { usePushNotifications, type PushTarget } from './src/state/push';
 import { SyncProvider } from './src/state/sync';
 import { FloatingTabBar } from './src/ui/TabBar';
 import { haptic } from './src/ui/haptics';
 import { Splash } from './src/ui/Splash';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
-import { ToastProvider } from './src/ui/Toast';
+import { ToastProvider, useToast } from './src/ui/Toast';
 import { isOnboarded, loadOnboarded, markOnboarded } from './src/state/prefs';
 import { fonts, ThemeProvider, useColors, useTheme } from './src/theme';
 import type { RootStackParamList, TabParamList } from './src/navigation/types';
@@ -33,7 +34,7 @@ import { SettlementsScreen, SettleUpScreen } from './src/screens/SettleScreens';
 import { GroupSettingsScreen, MembersScreen } from './src/screens/MembersScreens';
 import { ActivityScreen } from './src/screens/ActivityScreen';
 import { ContactsScreen } from './src/screens/ContactsScreen';
-import { CurrencyPickerScreen, ProfileScreen, SyncQueueScreen } from './src/screens/ProfileScreens';
+import { CurrencyPickerScreen, ProfileScreen, SettingsScreen, SyncQueueScreen } from './src/screens/ProfileScreens';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -67,7 +68,7 @@ function GlassTabs({ onAdd }: { onAdd: () => void }) {
         }}
       />
       <NativeTab.Screen name="Insights" component={InsightsScreen} options={{ title: 'Insights', tabBarIcon: { type: 'sfSymbol', name: 'chart.bar.fill' } }} />
-      <NativeTab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile', tabBarIcon: { type: 'sfSymbol', name: 'person.crop.circle.fill' } }} />
+      <NativeTab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings', tabBarIcon: { type: 'sfSymbol', name: 'gearshape.fill' } }} />
     </NativeTab.Navigator>
   );
 }
@@ -85,7 +86,7 @@ function Tabs() {
       <Tab.Screen name="Groups" component={GroupsScreen} />
       <Tab.Screen name="Add" component={AddPlaceholder} />
       <Tab.Screen name="Insights" component={InsightsScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }
@@ -109,9 +110,28 @@ function RootNavigator() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       {started ? <Screens signedIn={!!session && !recovering} /> : null}
+      {started && session && !recovering ? <PushNotifications /> : null}
       <Splash done={started} />
     </View>
   );
+}
+
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+/** Opens the expense behind a tapped notification once the app can show it. */
+function openExpense(t: PushTarget, tries = 0) {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('Expense', t);
+  } else if (tries < 50) {
+    setTimeout(() => openExpense(t, tries + 1), 100);
+  }
+}
+
+function PushNotifications() {
+  const { userId } = useAuth();
+  const toast = useToast();
+  usePushNotifications(userId, openExpense, text => toast(text));
+  return null;
 }
 
 function Screens({ signedIn }: { signedIn: boolean }) {
@@ -144,6 +164,7 @@ function Screens({ signedIn }: { signedIn: boolean }) {
           <Stack.Screen name="Members" component={MembersScreen} options={{ title: 'Members' }} />
           <Stack.Screen name="Contacts" component={ContactsScreen} options={{ title: 'Add from contacts' }} />
           <Stack.Screen name="GroupSettings" component={GroupSettingsScreen} options={{ title: 'Group settings' }} />
+          <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
           <Stack.Screen name="SyncQueue" component={SyncQueueScreen} options={{ title: 'Waiting to sync' }} />
           <Stack.Screen name="Activity" component={ActivityScreen} options={{ title: 'Activity' }} />
           <Stack.Group screenOptions={{ presentation: 'modal' }}>
@@ -189,7 +210,7 @@ function Themed() {
             <SyncProvider>
               <FxProvider>
                 <ToastProvider>
-                  <NavigationContainer theme={navTheme}>
+                  <NavigationContainer ref={navigationRef} theme={navTheme}>
                     <RootNavigator />
                   </NavigationContainer>
                 </ToastProvider>

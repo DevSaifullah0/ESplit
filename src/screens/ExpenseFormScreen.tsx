@@ -14,6 +14,7 @@ import { invalidate } from '../state/invalidate';
 import { useSync } from '../state/sync';
 import type { ExpensePayload } from '../sync/outbox';
 import { haptic } from '../ui/haptics';
+import { DateField } from '../ui/DateField';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
 import { useToast } from '../ui/Toast';
@@ -370,7 +371,7 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
           ) : null}
 
           <View style={{ gap: space.sm }}>
-            <TextField label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" error={date && !dateOk ? 'Use the format YYYY-MM-DD.' : null} />
+            <DateField value={date} onChange={setDate} />
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <Chip label="Today" on={date === localDate()} onPress={() => setDate(localDate())} />
               <Chip label="Yesterday" on={date === localDate(-1)} onPress={() => setDate(localDate(-1))} />

@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { fetchGroupExpenses } from '../data/api';
 import { formatMoney, toMinor } from '../domain/money';
+import { myPosition, type MyPosition } from '../domain/split';
 import type { ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { useRateNote } from '../state/fx';
@@ -12,7 +13,7 @@ import { Icon } from '../ui/Icon';
 import { Enter } from '../ui/Motion';
 import {
   Amount, Approx, Avatar, AvatarStack, BalanceRail, Banner, Button, describeNet, EmptyState, ErrorState, GradientCard, Loading,
-  LoadMore, RailLegend, Row, Screen, Section, Tag,
+  LoadMore, RailLegend, Row, Screen, Section, Tag, toneColor,
 } from '../ui/components';
 import { SyncBanner } from '../ui/SyncBanner';
 import { fonts, minTouch, space, tabular, type, useColors } from '../theme';
@@ -215,6 +216,10 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           {expenses.map((e, i) => {
             const voided = !!e.deleted_at;
             const payer = view.nameOf(e.paid_by);
+            const pos = voided || !userId ? null : positionText(
+              myPosition(e.paid_by, toMinor(e.amount_minor), e.splits.map(x => ({ user_id: x.user_id, share_minor: toMinor(x.share_minor) })), userId),
+              e.currency,
+            );
             return (
               <Enter key={e.id} index={i < 25 ? i + 3 : 0}>
                 <Row
@@ -223,10 +228,15 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
                   subtitle={`Paid by ${payer} · ${formatDay(e.expense_date)}`}
                   left={<Avatar userId={e.paid_by} name={payer} departed={voided} />}
                   onPress={() => navigation.navigate('Expense', { groupId, expenseId: e.id })}
-                  accessibilityLabel={`${e.title}${voided ? ', deleted' : ''}. ${payer} paid. ${formatDay(e.expense_date)}`}
+                  accessibilityLabel={`${e.title}${voided ? ', deleted' : ''}. ${payer} paid ${formatMoney(toMinor(e.amount_minor), e.currency)}.${pos ? ` ${pos.text}.` : ''} ${formatDay(e.expense_date)}`}
                   right={
                     <View style={styles.amountCol}>
                       <Amount minor={toMinor(e.amount_minor)} currency={e.currency} struck={voided} />
+                      {pos ? (
+                        <Text style={[type.caption, tabular, { color: pos.tone === 'zero' ? c.textSecondary : toneColor(c, pos.tone) }]} numberOfLines={1}>
+                          {pos.text}
+                        </Text>
+                      ) : null}
                       {voided ? null : <Approx minor={toMinor(e.amount_minor)} currency={e.currency} />}
                       {voided ? <Tag label="Deleted" tone="muted" /> : null}
                     </View>
@@ -240,6 +250,20 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       {expenses.length ? <LoadMore {...pager} label="expenses" /> : null}
     </Screen>
   );
+}
+
+/** The viewer's side of one expense, in words, so direction never rests on colour. */
+function positionText(p: MyPosition, currency: string): { text: string; tone: 'owe' | 'owed' | 'zero' } {
+  switch (p.kind) {
+    case 'lent':
+      return { text: `You lent ${formatMoney(p.minor, currency)}`, tone: 'owed' };
+    case 'borrowed':
+      return { text: `You borrowed ${formatMoney(p.minor, currency)}`, tone: 'owe' };
+    case 'paidOwn':
+      return { text: 'Only your share', tone: 'zero' };
+    case 'none':
+      return { text: 'Not involved', tone: 'zero' };
+  }
 }
 
 const styles = StyleSheet.create({

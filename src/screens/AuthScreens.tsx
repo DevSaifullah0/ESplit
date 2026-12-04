@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ScreenProps } from '../navigation/types';
 import { emailProblem, MIN_PASSWORD, MAX_NAME, signUpProblems } from '../domain/validation';
 import { AuthFailureError, useAuth } from '../state/auth';
-import { AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
+import { AuthEntry, AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
 import { Banner, Button, TextField } from '../ui/components';
 import { easeOut, Reveal, useReducedMotion } from '../ui/Motion';
 import { LogoMark } from '../ui/Logo';
@@ -131,6 +131,7 @@ export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
 
 export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
   const { signIn } = useAuth();
+  useLightStatusBar();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
@@ -154,13 +155,14 @@ export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
     );
   };
   return (
-    <AuthScaffold
+    <AuthEntry
+      mode="signIn"
       title="Welcome back"
       subtitle="Sign in to see your groups and balances."
       onBack={navigation.canGoBack() ? navigation.goBack : undefined}
+      onSwitch={() => navigation.replace('SignUp')}
       notice={<ExpiredNotice />}
-      error={error}
-      footer={<SwitchLink lead="New to ESplit?" action="Create an account" onPress={() => navigation.replace('SignUp')} />}>
+      error={error}>
       <TextField
         key="email"
         label="Email"
@@ -194,12 +196,13 @@ export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
         <InlineAction label="Forgot password?" onPress={() => navigation.navigate('Forgot')} />
       </View>
       <Button key="submit" label="Sign in" busy={busy} onPress={submit} />
-    </AuthScaffold>
+    </AuthEntry>
   );
 }
 
 export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
   const { signUp } = useAuth();
+  useLightStatusBar();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -223,12 +226,13 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
     });
   };
   return (
-    <AuthScaffold
+    <AuthEntry
+      mode="signUp"
       title="Create your account"
       subtitle="Split shared costs with friends, exact to the last cent."
       onBack={navigation.canGoBack() ? navigation.goBack : undefined}
-      error={error}
-      footer={<SwitchLink lead="Already have an account?" action="Sign in" onPress={() => navigation.replace('SignIn')} />}>
+      onSwitch={() => navigation.replace('SignIn')}
+      error={error}>
       <TextField
         key="name"
         label="Your name"
@@ -293,7 +297,7 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
         ]}
       />
       <Button key="submit" label="Create account" busy={busy} onPress={submit} />
-    </AuthScaffold>
+    </AuthEntry>
   );
 }
 

@@ -1,6 +1,6 @@
 // The first thing the app shows. The native launch screen is a plain deep
 // emerald, so this is where the brand arrives: the two halves of the coin
-// swing in from either side and close exactly at the centre of the screen, a
+// swing in from either side and close above the name, the group centred on screen; a
 // ring of light pulses out as they meet, and the name rises in letter by
 // letter beneath. When the app knows where to go, the coin swells slightly
 // and the whole layer dissolves into the first screen.
@@ -26,6 +26,8 @@ import { halfPath, logoColors } from './Logo';
 export const SPLASH_MARK = 104;
 /** Time from first frame until the coin has closed and the name is in. */
 const INTRO_MS = 1250;
+/** The finished mark stays on screen this long before the splash leaves. */
+const HOLD_MS = 1000;
 const EXIT_MS = 360;
 const NAME = 'ESplit';
 
@@ -77,7 +79,7 @@ export function Splash({ done }: { done: boolean }) {
 
   useEffect(() => {
     if (reduce) {
-      const t = setTimeout(() => setIntroDone(true), 300);
+      const t = setTimeout(() => setIntroDone(true), 300 + HOLD_MS);
       return () => clearTimeout(t);
     }
     glow.value = withTiming(1, { duration: 1100, easing: Easing.out(Easing.quad) });
@@ -87,7 +89,7 @@ export function Splash({ done }: { done: boolean }) {
       740,
       withSequence(withTiming(1.07, { duration: 140, easing: Easing.out(Easing.quad) }), withSpring(1, { damping: 9, stiffness: 180 })),
     );
-    const t = setTimeout(() => setIntroDone(true), INTRO_MS);
+    const t = setTimeout(() => setIntroDone(true), INTRO_MS + HOLD_MS);
     return () => clearTimeout(t);
   }, [reduce, glow, travel, close, pulse]);
 
@@ -137,36 +139,37 @@ export function Splash({ done }: { done: boolean }) {
         </Svg>
       </ReAnimated.View>
 
-      {/* The coin sits at the exact centre of the screen. */}
-      <View style={styles.mark}>
-        <Ring delay={740} strength={0.6} />
-        <Ring delay={900} strength={0.3} />
-        <ReAnimated.View style={[StyleSheet.absoluteFill, mark]}>
-          <ReAnimated.View style={[StyleSheet.absoluteFill, left]}>
-            <Half side={-1} />
+      {/* Coin, name and tagline are centred on screen as one group. */}
+      <View style={styles.group}>
+        <View style={styles.mark}>
+          <Ring delay={740} strength={0.6} />
+          <Ring delay={900} strength={0.3} />
+          <ReAnimated.View style={[StyleSheet.absoluteFill, mark]}>
+            <ReAnimated.View style={[StyleSheet.absoluteFill, left]}>
+              <Half side={-1} />
+            </ReAnimated.View>
+            <ReAnimated.View style={[StyleSheet.absoluteFill, right]}>
+              <Half side={1} />
+            </ReAnimated.View>
           </ReAnimated.View>
-          <ReAnimated.View style={[StyleSheet.absoluteFill, right]}>
-            <Half side={1} />
-          </ReAnimated.View>
-        </ReAnimated.View>
-      </View>
-
-      {/* Hangs below the centred coin so the coin never moves off centre. */}
-      <View style={styles.words} pointerEvents="none">
-        <View style={styles.nameRow}>
-          {[...NAME].map((ch, i) => (
-            <ReAnimated.Text
-              key={i}
-              entering={FadeInDown.delay(760 + i * 45).duration(420).easing(Easing.out(Easing.cubic))}
-              style={styles.name}
-              allowFontScaling={false}>
-              {ch}
-            </ReAnimated.Text>
-          ))}
         </View>
-        <ReAnimated.Text entering={FadeInDown.delay(1080).duration(420)} style={styles.tagline} allowFontScaling={false}>
-          Split Smart. Live Better.
-        </ReAnimated.Text>
+
+        <View style={styles.words} pointerEvents="none">
+          <View style={styles.nameRow}>
+            {[...NAME].map((ch, i) => (
+              <ReAnimated.Text
+                key={i}
+                entering={FadeInDown.delay(760 + i * 45).duration(420).easing(Easing.out(Easing.cubic))}
+                style={styles.name}
+                allowFontScaling={false}>
+                {ch}
+              </ReAnimated.Text>
+            ))}
+          </View>
+          <ReAnimated.Text entering={FadeInDown.delay(1080).duration(420)} style={styles.tagline} allowFontScaling={false}>
+            Split Smart. Live Better.
+          </ReAnimated.Text>
+        </View>
       </View>
     </ReAnimated.View>
   );
@@ -176,7 +179,8 @@ const styles = StyleSheet.create({
   root: { backgroundColor: brand.deepEmerald, alignItems: 'center', justifyContent: 'center' },
   mark: { width: SPLASH_MARK, height: SPLASH_MARK },
   ring: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  words: { position: 'absolute', top: '50%', marginTop: SPLASH_MARK / 2 + 30, alignItems: 'center', gap: 8 },
+  group: { alignItems: 'center', gap: 30 },
+  words: { alignItems: 'center', gap: 8 },
   nameRow: { flexDirection: 'row' },
   name: { fontFamily: fonts.bold, fontSize: 32, letterSpacing: -0.4, color: brand.softWhite },
   tagline: { fontFamily: fonts.medium, fontSize: 15, letterSpacing: 0.6, color: brand.champagne },

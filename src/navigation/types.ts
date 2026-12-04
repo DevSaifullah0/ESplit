@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-export type CurrencyTarget = 'CreateGroup' | 'GroupSettings' | 'Profile';
+export type CurrencyTarget = 'CreateGroup' | 'GroupSettings' | 'Settings';
 
 export type RootStackParamList = {
   Onboarding: undefined;
@@ -23,6 +23,8 @@ export type RootStackParamList = {
   GroupSettings: { groupId: string; pickedCurrency?: string };
   CurrencyPicker: { selected: string; returnTo: CurrencyTarget; groupId?: string };
   SyncQueue: undefined;
+  /** Your photo, name, phone, email, password; opened from Settings. */
+  Profile: undefined;
   Activity: undefined;
   /** Choose a group before adding an expense or recording a payment. */
   PickGroup: { action: 'expense' | 'settle' };
@@ -34,7 +36,7 @@ export type TabParamList = {
   /** Placeholder: the centre button opens PickGroup instead of a tab. */
   Add: undefined;
   Insights: undefined;
-  Profile: { pickedCurrency?: string } | undefined;
+  Settings: { pickedCurrency?: string } | undefined;
 };
 
 export type ScreenProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;

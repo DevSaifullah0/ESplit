@@ -317,6 +317,22 @@ export async function matchContacts(hashes: string[]): Promise<Set<string>> {
   return found;
 }
 
+/** A contact on ESplit, as seen from one group. `name` is null when several accounts claim the number. */
+export type ContactMatch = { hash: string; name: string | null; ambiguous: boolean; in_group: boolean };
+
+export async function contactMatches(groupId: string, hashes: string[]): Promise<Map<string, ContactMatch>> {
+  const found = new Map<string, ContactMatch>();
+  for (let i = 0; i < hashes.length; i += MATCH_BATCH) {
+    const hits = await rpc<ContactMatch[]>('contact_matches', { p_group_id: groupId, p_hashes: hashes.slice(i, i + MATCH_BATCH) });
+    hits.forEach(h => found.set(h.hash, h));
+  }
+  return found;
+}
+
+/** Adds these contacts (by number hash) to the group; returns the user ids added. */
+export const addContactsToGroup = (groupId: string, hashes: string[]) =>
+  rpc<{ added: string[] }>('add_contacts_to_group', { p_group_id: groupId, p_hashes: hashes });
+
 export const createGroup = (name: string, description: string | null, currency: string, key: string) =>
   rpc<Group>('create_group', {
     p_name: name,
@@ -382,6 +398,13 @@ export const previewInvite = (token: string) =>
   });
 export const joinGroup = (token: string) => rpc<{ group_id: string }>('join_group', { p_token: token });
 export const leaveGroup = (groupId: string) => rpc('leave_group', { p_group_id: groupId });
+
+export const registerPushToken = (token: string, platform: 'android' | 'ios') =>
+  rpc<void>('register_push_token', { p_token: token, p_platform: platform });
+export const unregisterPushToken = (token: string) => rpc<void>('unregister_push_token', { p_token: token });
+
+/** Removes the login and personal details; shared history keeps a "Deleted user" entry. */
+export const deleteMyAccount = () => rpc<void>('delete_my_account');
 export const removeMember = (groupId: string, userId: string) =>
   rpc('remove_member', { p_group_id: groupId, p_user_id: userId });
 export const setMemberRole = (groupId: string, userId: string, role: 'admin' | 'member') =>

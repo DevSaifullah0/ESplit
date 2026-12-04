@@ -3,9 +3,10 @@ import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { CURRENCIES, currencySymbol, getCurrency } from '../src/domain/currencies';
 import { formatMinor, formatMoney, MAX_MINOR, minorToInput, parseAmount, toMinor } from '../src/domain/money';
-import { checkCustomSplit, equalSplit } from '../src/domain/split';
+import { checkCustomSplit, equalSplit, myPosition } from '../src/domain/split';
 import { applySettlement, suggestTransfers } from '../src/domain/settle';
 import { AppError, toAppError } from '../src/domain/errors';
+import { monthGrid } from '../src/domain/calendar';
 
 const A = 'aaaaaaaa-0000-0000-0000-000000000001';
 const B = 'bbbbbbbb-0000-0000-0000-000000000002';
@@ -197,5 +198,40 @@ describe('errors', () => {
     expect(e.code).toBe('UNKNOWN');
     expect(e.userMessage).not.toMatch(/constraint/);
     expect(new AppError('STALE_VERSION').permanent).toBe(true);
+  });
+});
+
+describe('myPosition', () => {
+  const shares = [
+    { user_id: A, share_minor: 300n },
+    { user_id: B, share_minor: 700n },
+  ];
+  it('payer sees what others owe them', () => {
+    expect(myPosition(A, 1000n, shares, A)).toEqual({ kind: 'lent', minor: 700n });
+  });
+  it('a participant sees their own share', () => {
+    expect(myPosition(A, 1000n, shares, B)).toEqual({ kind: 'borrowed', minor: 700n });
+  });
+  it('someone outside the split is not involved', () => {
+    expect(myPosition(A, 1000n, shares, C)).toEqual({ kind: 'none' });
+  });
+  it('paying only for yourself lends nothing', () => {
+    expect(myPosition(A, 300n, [{ user_id: A, share_minor: 300n }], A)).toEqual({ kind: 'paidOwn' });
+  });
+  it('payer excluded from the split lends the whole amount', () => {
+    expect(myPosition(C, 1000n, shares, C)).toEqual({ kind: 'lent', minor: 1000n });
+  });
+});
+
+describe('monthGrid', () => {
+  it('starts weeks on Monday and pads to full rows', () => {
+    // 1 Dec 2026 is a Tuesday.
+    const weeks = monthGrid(2026, 11);
+    expect(weeks[0].slice(0, 2)).toEqual([null, '2026-12-01']);
+    expect(weeks.every(w => w.length === 7)).toBe(true);
+    expect(weeks.flat().filter(Boolean)).toHaveLength(31);
+  });
+  it('handles a leap-year February', () => {
+    expect(monthGrid(2028, 1).flat().filter(Boolean).pop()).toBe('2028-02-29');
   });
 });

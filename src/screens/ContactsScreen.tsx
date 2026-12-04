@@ -1,24 +1,32 @@
 // Add people to a group from the address book. Contacts already on ESplit are
-// marked; everyone gets the group's invite code on WhatsApp, at their own
-// number, so only the real owner of a number can use it to join.
+// added straight in, one with Add or several at once by selecting them; each
+// shows their ESplit name so you can see it's really them (numbers aren't
+// verified). Everyone else, and numbers claimed by more than one account, get
+// the group's invite code on WhatsApp, which only the real owner can use.
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking, PermissionsAndroid, Platform, Share, View } from 'react-native';
+import { Linking, PermissionsAndroid, Platform, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Contacts from 'react-native-contacts';
 import { useFocusEffect } from '@react-navigation/native';
-import { createInvite, getMyPhone, matchContacts, MyPhone } from '../data/api';
+import { addContactsToGroup, ContactMatch, contactMatches, createInvite, getMyPhone, MyPhone } from '../data/api';
 import { toAppError } from '../domain/errors';
 import { ContactEntry, contactEntries } from '../domain/phone';
 import type { ScreenProps } from '../navigation/types';
+import { invalidate } from '../state/invalidate';
 import {
-  Avatar, Banner, Body, Button, EmptyState, ErrorState, Loading, Row, Screen, Section, TextField,
+  Avatar, Banner, Body, Button, Check, EmptyState, ErrorState, Loading, Row, Screen, Section, Tag, TextField,
 } from '../ui/components';
+import { useToast } from '../ui/Toast';
 import { haptic } from '../ui/haptics';
 import { Enter } from '../ui/Motion';
 import { PhoneForm } from '../ui/PhoneForm';
-import { space } from '../theme';
+import { radius, shadows, space, useColors } from '../theme';
 import { useGroup } from './groupData';
 
-type Person = ContactEntry & { onEsplit: boolean };
+type Person = ContactEntry & { match: ContactMatch | null };
+
+/** On ESplit under one account and not in the group yet: can be added directly. */
+const addable = (p: Person) => !!p.match && !p.match.ambiguous && !p.match.in_group;
 type Phase = 'loading' | 'denied' | 'needPhone' | 'ready' | 'error';
 
 /** Rows rendered at once in the long "invite" list; search narrows it. */
@@ -40,8 +48,8 @@ async function askPermission(): Promise<boolean> {
   return asked === 'authorized' || asked === 'limited';
 }
 
-/** The address book as one entry per number, marked if that number is on ESplit. */
-async function readPeople(mine: MyPhone): Promise<Person[]> {
+/** The address book as one entry per number, with who's on ESplit as seen from this group. */
+async function readPeople(groupId: string, mine: MyPhone): Promise<Person[]> {
   const book = await Contacts.getAllWithoutPhotos();
   const entries = contactEntries(
     book.map(b => ({
@@ -51,12 +59,15 @@ async function readPeople(mine: MyPhone): Promise<Person[]> {
     mine.country_code,
     mine.phone_e164,
   );
-  const found = await matchContacts(entries.map(e => e.hash));
-  return entries.map(e => ({ ...e, onEsplit: found.has(e.hash) }));
+  const found = await contactMatches(groupId, entries.map(e => e.hash));
+  return entries.map(e => ({ ...e, match: found.get(e.hash) ?? null }));
 }
 
 export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
   const { groupId } = route.params;
+  const c = useColors();
+  const bottom = useSafeAreaInsets().bottom;
+  const toast = useToast();
   const group = useGroup(groupId);
   const [phase, setPhase] = useState<Phase>('loading');
   const [people, setPeople] = useState<Person[]>([]);
@@ -65,6 +76,8 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
   const [q, setQ] = useState('');
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [adding, setAdding] = useState(false);
   const token = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -80,13 +93,13 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
         setPhase('needPhone');
         return;
       }
-      setPeople(await readPeople(mine));
+      setPeople(await readPeople(groupId, mine));
       setPhase('ready');
     } catch (e) {
       setLoadError(toAppError(e).userMessage);
       setPhase('error');
     }
-  }, []);
+  }, [groupId]);
 
   // Re-check on return: the user may have allowed access in Settings.
   useFocusEffect(
@@ -97,7 +110,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
 
   const groupName = group.data?.group.name ?? 'our group';
   const message = (p: Person, code: string) =>
-    p.onEsplit
+    p.match
       ? `Join "${groupName}" on ESplit so we can split expenses. In ESplit, tap Join and enter this code:\n\n${code}`
       : `I'm using ESplit to split expenses for "${groupName}". Install ESplit, then tap Join and enter this code:\n\n${code}`;
 
@@ -119,6 +132,40 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
     }
   };
 
+  /** Adds these people straight into the group. */
+  const add = async (list: Person[]) => {
+    setAdding(true);
+    setActionError(null);
+    try {
+      const { added } = await addContactsToGroup(groupId, list.map(p => p.hash));
+      const done = new Set(list.map(p => p.hash));
+      setPeople(prev => prev.map(p => (done.has(p.hash) && p.match ? { ...p, match: { ...p.match, in_group: true } } : p)));
+      setSelected(new Set());
+      invalidate(`group:${groupId}`);
+      invalidate('groups');
+      haptic.success();
+      if (added.length === 0) {
+        toast('Already in the group');
+      } else {
+        const who = added.length === 1 && list.length === 1 ? list[0].match?.name ?? list[0].name : `${added.length} people`;
+        toast(`Added ${who} to ${groupName}`);
+      }
+    } catch (e) {
+      setActionError(toAppError(e).userMessage);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const toggle = (p: Person) => {
+    haptic.selection();
+    setSelected(prev => {
+      const next = new Set(prev);
+      next.has(p.hash) ? next.delete(p.hash) : next.add(p.hash);
+      return next;
+    });
+  };
+
   const shareCode = async () => {
     setActionError(null);
     try {
@@ -135,10 +182,21 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
     const needle = q.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
     const match = (p: Person) =>
-      !needle || p.name.toLowerCase().includes(needle) || (digits.length >= 3 && p.e164.includes(digits));
+      !needle ||
+      p.name.toLowerCase().includes(needle) ||
+      !!p.match?.name?.toLowerCase().includes(needle) ||
+      (digits.length >= 3 && p.e164.includes(digits));
     const shown = people.filter(match);
-    return { onEsplit: shown.filter(p => p.onEsplit), others: shown.filter(p => !p.onEsplit) };
+    // Addable first, then those already in the group.
+    const rank = (p: Person) => (addable(p) ? 0 : p.match?.in_group ? 2 : 1);
+    return {
+      onEsplit: shown.filter(p => p.match).sort((a, b) => rank(a) - rank(b)),
+      others: shown.filter(p => !p.match),
+    };
   }, [people, q]);
+  // With more than one person to add, pick several and add them together.
+  const multi = people.filter(addable).length > 1;
+  const chosen = people.filter(p => selected.has(p.hash) && addable(p));
 
   if (phase === 'loading' || (group.loading && !group.data)) {
     return <Loading label="Reading your contacts" />;
@@ -163,57 +221,142 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
     );
   }
 
-  const row = (p: Person, i: number) => {
+  /** Someone on ESplit: add directly (or select), already in, or invite when the number is shared. */
+  const memberRow = (p: Person, i: number) => {
+    const m = p.match!;
+    const subtitle = m.ambiguous
+      ? `${p.number} · used by more than one account, invite instead`
+      : `On ESplit as ${m.name} · ${p.number}`;
+    if (m.in_group) {
+      return (
+        <Enter key={p.e164} index={i}>
+          <Row title={p.name} subtitle={subtitle} left={<Avatar userId={p.e164} name={p.name} />} right={<Tag label="In group" tone="muted" />}
+            accessibilityLabel={`${p.name}, on ESplit as ${m.name}, already in the group`} />
+        </Enter>
+      );
+    }
+    if (m.ambiguous) {
+      return inviteRow(p, i, subtitle);
+    }
+    if (multi) {
+      const on = selected.has(p.hash);
+      return (
+        <Enter key={p.e164} index={i}>
+          <Row
+            title={p.name}
+            subtitle={subtitle}
+            left={<Avatar userId={p.e164} name={p.name} />}
+            right={<Check on={on} color={c.link} />}
+            onPress={() => toggle(p)}
+            checked={on}
+            accessibilityLabel={`${p.name}, on ESplit as ${m.name}`}
+          />
+        </Enter>
+      );
+    }
+    return (
+      <Enter key={p.e164} index={i}>
+        <Row
+          title={p.name}
+          subtitle={subtitle}
+          left={<Avatar userId={p.e164} name={p.name} />}
+          right={<Button compact label="Add" busy={adding} disabled={adding} onPress={() => add([p])} />}
+          accessibilityLabel={`${p.name}, on ESplit as ${m.name}`}
+        />
+      </Enter>
+    );
+  };
+
+  /** Not on ESplit (or a shared number): send the invite code on WhatsApp. */
+  const inviteRow = (p: Person, i: number, subtitle = p.number) => {
     const done = sent.has(p.e164);
     return (
       <Enter key={p.e164} index={i}>
         <Row
           title={p.name}
-          subtitle={p.onEsplit ? `On ESplit · ${p.number}` : p.number}
+          subtitle={subtitle}
           left={<Avatar userId={p.e164} name={p.name} />}
           right={
             <Button
               compact
-              kind={done ? 'plain' : p.onEsplit ? 'primary' : 'secondary'}
-              label={done ? 'Sent' : p.onEsplit ? 'Add' : 'Invite'}
+              kind={done ? 'plain' : 'secondary'}
+              label={done ? 'Sent' : 'Invite'}
               icon={done ? 'check' : undefined}
               busy={busyId === p.e164}
               disabled={busyId !== null}
               onPress={() => send(p)}
             />
           }
-          accessibilityLabel={`${p.name}, ${p.onEsplit ? 'on ESplit' : 'not on ESplit yet'}`}
+          accessibilityLabel={`${p.name}, ${p.match ? 'number used by more than one ESplit account' : 'not on ESplit yet'}`}
         />
       </Enter>
     );
   };
 
+  const allChosen = multi && chosen.length === people.filter(addable).length;
+  const selectAll = () => {
+    haptic.selection();
+    setSelected(allChosen ? new Set() : new Set(people.filter(addable).map(p => p.hash)));
+  };
+
   return (
-    <Screen>
-      {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
-      <TextField label="Search contacts" icon="search" value={q} onChangeText={setQ} autoCorrect={false} />
-      {people.length === 0 ? (
-        <EmptyState icon="users" title="No contacts with phone numbers" body="Add people to your phone's contacts, or share the invite code another way.">
-          <Button label="Share invite code" icon="share" onPress={shareCode} />
-        </EmptyState>
-      ) : (
-        <>
-          <Section
-            title={`On ESplit · ${onEsplit.length}`}
-            footer="Add sends them this group's invite code on WhatsApp. They join with it, so only the person who owns that number can get in.">
-            {onEsplit.length ? onEsplit.map(row) : [<Row key="none" title={q ? 'No matches' : 'None of your contacts yet'} />]}
-          </Section>
-          <Section
-            title="Invite to ESplit"
-            footer={others.length > SHOWN ? `Showing ${SHOWN} of ${others.length}. Search to find someone.` : 'Invite sends them a WhatsApp message with the code to join after installing ESplit.'}>
-            {others.length ? others.slice(0, SHOWN).map(row) : [<Row key="none" title="No matches" />]}
-          </Section>
-          <View style={{ gap: space.sm }}>
-            <Body secondary>Not in your contacts?</Body>
-            <Button label="Share invite code" kind="secondary" icon="share" onPress={shareCode} />
-          </View>
-        </>
-      )}
-    </Screen>
+    <View style={styles.flex}>
+      <Screen contentStyle={chosen.length ? { paddingBottom: 120 + bottom } : undefined}>
+        {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
+        <TextField label="Search contacts" icon="search" value={q} onChangeText={setQ} autoCorrect={false} />
+        {people.length === 0 ? (
+          <EmptyState icon="users" title="No contacts with phone numbers" body="Add people to your phone's contacts, or share the invite code another way.">
+            <Button label="Share invite code" icon="share" onPress={shareCode} />
+          </EmptyState>
+        ) : (
+          <>
+            <Section
+              title={`On ESplit · ${onEsplit.length}`}
+              action={multi ? (allChosen ? 'Clear' : 'Select all') : undefined}
+              onAction={multi ? selectAll : undefined}
+              footer={multi
+                ? 'Select people to add them to the group together. Check the ESplit name is who you expect.'
+                : 'Add puts them straight into the group. Check the ESplit name is who you expect.'}>
+              {onEsplit.length ? onEsplit.map(memberRow) : [<Row key="none" title={q ? 'No matches' : 'None of your contacts yet'} />]}
+            </Section>
+            <Section
+              title="Invite to ESplit"
+              footer={others.length > SHOWN ? `Showing ${SHOWN} of ${others.length}. Search to find someone.` : 'Invite sends them a WhatsApp message with the code to join after installing ESplit.'}>
+              {others.length ? others.slice(0, SHOWN).map((p, i) => inviteRow(p, i)) : [<Row key="none" title="No matches" />]}
+            </Section>
+            <View style={{ gap: space.sm }}>
+              <Body secondary>Not in your contacts?</Body>
+              <Button label="Share invite code" kind="secondary" icon="share" onPress={shareCode} />
+            </View>
+          </>
+        )}
+      </Screen>
+      {chosen.length ? (
+        <View style={[styles.bar, shadows.md, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow, paddingBottom: space.md + bottom }]}>
+          <Button
+            label={`Add ${chosen.length === 1 ? chosen[0].match?.name ?? chosen[0].name : `${chosen.length} people`} to group`}
+            icon="plus"
+            busy={adding}
+            disabled={adding}
+            onPress={() => add(chosen)}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+  },
+});

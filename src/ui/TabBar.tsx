@@ -23,7 +23,7 @@ const META: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Home' },
   Groups: { icon: 'users', label: 'Groups' },
   Insights: { icon: 'chart', label: 'Insights' },
-  Profile: { icon: 'person', label: 'Profile' },
+  Settings: { icon: 'settings', label: 'Settings' },
 };
 
 const PILL_W = 52;

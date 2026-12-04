@@ -44,3 +44,18 @@ export function checkCustomSplit(total: bigint, shares: readonly Share[]): Custo
   const sum = shares.reduce((acc, s) => acc + s.share_minor, 0n);
   return sum === total ? { ok: true } : { ok: false, reason: 'TOTAL_MISMATCH', difference: total - sum };
 }
+
+/** Where the viewer stands on one expense. */
+export type MyPosition =
+  | { kind: 'lent'; minor: bigint } // you paid; others owe you this much of it
+  | { kind: 'borrowed'; minor: bigint } // someone else paid; this is your share
+  | { kind: 'paidOwn' } // you paid and it was all your own share
+  | { kind: 'none' }; // you're not in this expense
+
+export function myPosition(paidBy: string, total: bigint, shares: readonly Share[], me: string): MyPosition {
+  const mine = shares.find(s => s.user_id === me)?.share_minor ?? 0n;
+  if (paidBy === me) {
+    return total - mine > 0n ? { kind: 'lent', minor: total - mine } : { kind: 'paidOwn' };
+  }
+  return mine > 0n ? { kind: 'borrowed', minor: mine } : { kind: 'none' };
+}

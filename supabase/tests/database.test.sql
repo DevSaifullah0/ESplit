@@ -308,5 +308,166 @@ select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
 select tests.eq((select count(*) > 5 from public.audit_events where group_id=(select v from tests.ctx where k='g')), true, 'audit events recorded');
 select tests.expect_error($$select * from private.mutation_log$$, '#42501', 'idempotency log not readable');
 
+
+\echo '--- account deletion'
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('eeeeeeee-0000-0000-0000-000000000005', 'erin@example.com', '{"display_name":"Erin"}'),
+  ('ffffffff-0000-0000-0000-000000000006', 'fay@example.com',  '{"display_name":"Fay"}');
+select tests.login('eeeeeeee-0000-0000-0000-000000000005');
+insert into tests.ctx select 'dg', (public.create_group('Flat', null, 'USD', gen_random_uuid())->>'id')::uuid;
+create temporary table inv2 as select public.create_group_invite((select v from tests.ctx where k='dg'))->>'token' as token;
+grant select on inv2 to authenticated;
+select tests.login('ffffffff-0000-0000-0000-000000000006');
+select public.join_group((select token from inv2));
+select tests.login('eeeeeeee-0000-0000-0000-000000000005');
+insert into tests.ctx select 'de', (public.create_expense((select v from tests.ctx where k='dg'), 'Rent', null, 1000, 'USD',
+  'eeeeeeee-0000-0000-0000-000000000005', current_date,
+  '[{"user_id":"eeeeeeee-0000-0000-0000-000000000005","share_minor":500},
+    {"user_id":"ffffffff-0000-0000-0000-000000000006","share_minor":500}]', gen_random_uuid())->>'id')::uuid;
+select tests.expect_error($$select public.delete_my_account()$$, 'BALANCE_NOT_SETTLED', 'cannot delete while owed');
+select tests.login('ffffffff-0000-0000-0000-000000000006');
+select tests.expect_error($$select public.delete_my_account()$$, 'BALANCE_NOT_SETTLED', 'cannot delete while owing');
+select public.record_settlement((select v from tests.ctx where k='dg'), 'ffffffff-0000-0000-0000-000000000006',
+  'eeeeeeee-0000-0000-0000-000000000005', 500, 'USD', now(), gen_random_uuid());
+select tests.login(null);
+select tests.expect_error($$select public.delete_my_account()$$, '#42501', 'anon cannot delete an account');
+select tests.login('eeeeeeee-0000-0000-0000-000000000005');
+select public.delete_my_account();
+reset role;
+select tests.eq((select count(*) from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000005'), 0::bigint, 'login removed');
+select tests.eq((select display_name from public.profiles where id = 'eeeeeeee-0000-0000-0000-000000000005'), 'Deleted user', 'profile kept as tombstone');
+select tests.eq((select deleted_at is not null from public.profiles where id = 'eeeeeeee-0000-0000-0000-000000000005'), true, 'tombstone marked deleted');
+select tests.eq((select status from public.group_members where group_id = (select v from tests.ctx where k='dg')
+                  and user_id = 'eeeeeeee-0000-0000-0000-000000000005'), 'left', 'deleted user left the group');
+select tests.eq((select role from public.group_members where group_id = (select v from tests.ctx where k='dg')
+                  and user_id = 'ffffffff-0000-0000-0000-000000000006'), 'admin', 'admin passed to remaining member');
+select tests.eq((select paid_by from public.expenses where id = (select v from tests.ctx where k='de')),
+                'eeeeeeee-0000-0000-0000-000000000005'::uuid, 'shared history still points at the tombstone');
+select tests.eq((select sum(net_minor) from private.balances((select v from tests.ctx where k='dg'))), 0::numeric, 'group still balances');
+
+
+\echo '--- push notifications'
+reset role;
+-- Test harness only: let the service role read the shared test context.
+grant usage on schema tests to service_role;
+grant select on tests.ctx to service_role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('77777777-0000-0000-0000-000000000007', 'gus@example.com', '{"display_name":"Gus"}'),
+  ('88888888-0000-0000-0000-000000000008', 'hana@example.com', '{"display_name":"Hana"}');
+select tests.login('77777777-0000-0000-0000-000000000007');
+insert into tests.ctx select 'pg', (public.create_group('Flatmates', null, 'PKR', gen_random_uuid())->>'id')::uuid;
+create temporary table inv3 as select public.create_group_invite((select v from tests.ctx where k='pg'))->>'token' as token;
+grant select on inv3 to authenticated;
+select public.register_push_token('tokG-gggggggggggggggggggggggggggggg', 'android');
+select tests.expect_error($$select public.register_push_token('short', 'android')$$, 'INVALID_INPUT', 'token too short');
+select tests.expect_error($$select public.register_push_token('tokG-gggggggggggggggggggggggggggggg', 'web')$$, 'INVALID_INPUT', 'unknown platform');
+select tests.login('88888888-0000-0000-0000-000000000008');
+select public.join_group((select token from inv3));
+select public.register_push_token('tokH-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh', 'ios');
+select public.register_push_token('tokH-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh', 'ios'); -- registering again is harmless
+select tests.login('77777777-0000-0000-0000-000000000007');
+-- No push webhook is configured here; the insert must still succeed.
+insert into tests.ctx select 'pe', (public.create_expense((select v from tests.ctx where k='pg'), 'Groceries', null, 120000, 'PKR',
+  '77777777-0000-0000-0000-000000000007', current_date,
+  '[{"user_id":"77777777-0000-0000-0000-000000000007","share_minor":60000},{"user_id":"88888888-0000-0000-0000-000000000008","share_minor":60000}]', gen_random_uuid())->>'id')::uuid;
+select tests.expect_error($$select public.expense_push_targets((select v from tests.ctx where k='pe'))$$, '#42501', 'members cannot read push targets');
+select tests.expect_error($$select * from private.push_tokens$$, '#42501', 'tokens table not readable');
+select tests.login('88888888-0000-0000-0000-000000000008');
+select public.unregister_push_token('tokG-gggggggggggggggggggggggggggggg'); -- someone else's token: no effect
+reset role;
+set role service_role;
+create temporary table pt as select public.expense_push_targets((select v from tests.ctx where k='pe')) as j;
+select tests.eq((select j->'tokens' from pt), '["tokH-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"]'::jsonb, 'only the other members are told');
+select tests.eq((select j->>'added_by' from pt), 'Gus', 'names who added it');
+select tests.eq((select (j->>'amount_minor')::bigint from pt), 120000::bigint, 'carries the amount');
+select tests.eq((select (j->>'exponent')::int from pt), 2, 'carries the currency exponent');
+select tests.eq((select j->>'group_name' from pt), 'Flatmates', 'carries the group name');
+reset role;
+select tests.eq((select count(*) from private.push_tokens where token = 'tokG-gggggggggggggggggggggggggggggg'), 1::bigint, 'cannot unregister another user''s token');
+select tests.login('88888888-0000-0000-0000-000000000008');
+select public.register_push_token('tokG-gggggggggggggggggggggggggggggg', 'android'); -- Gus's phone, now signed in as Hana
+select tests.login('77777777-0000-0000-0000-000000000007');
+select public.unregister_push_token('tokG-gggggggggggggggggggggggggggggg'); -- no longer Gus's
+reset role;
+select tests.eq((select user_id from private.push_tokens where token = 'tokG-gggggggggggggggggggggggggggggg'), '88888888-0000-0000-0000-000000000008'::uuid, 'token moves to the new account');
+set role service_role;
+select public.forget_push_tokens(array['tokG-gggggggggggggggggggggggggggggg']);
+reset role;
+select tests.eq((select count(*) from private.push_tokens where token = 'tokG-gggggggggggggggggggggggggggggg'), 0::bigint, 'rejected tokens are forgotten');
+delete from auth.users where id = '88888888-0000-0000-0000-000000000008';
+select tests.eq((select count(*) from private.push_tokens where user_id = '88888888-0000-0000-0000-000000000008'), 0::bigint, 'deleting the login drops its tokens');
+
+
+\echo '--- push webhook trigger'
+reset role;
+-- Stand-ins for Supabase Vault and pg_net.
+create schema vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+insert into vault.decrypted_secrets values
+  ('push_webhook_url', 'https://example.test/functions/v1/notify-expense'),
+  ('push_webhook_secret', 's3cret');
+create schema net;
+create table tests.posts (url text, body jsonb, headers jsonb);
+create function net.http_post(url text, body jsonb, headers jsonb) returns bigint
+language sql as $$ insert into tests.posts values (url, body, headers); select 1::bigint; $$;
+select tests.login('77777777-0000-0000-0000-000000000007');
+insert into tests.ctx select 'pe2', (public.create_expense((select v from tests.ctx where k='pg'), 'Milk', null, 50000, 'PKR',
+  '77777777-0000-0000-0000-000000000007', current_date, '[{"user_id":"77777777-0000-0000-0000-000000000007","share_minor":50000}]', gen_random_uuid())->>'id')::uuid;
+reset role;
+select tests.eq((select count(*) from tests.posts), 1::bigint, 'one webhook per new expense');
+select tests.eq((select url from tests.posts), 'https://example.test/functions/v1/notify-expense', 'posts to the configured URL');
+select tests.eq((select body->>'expense_id' from tests.posts)::uuid, (select v from tests.ctx where k='pe2'), 'sends the expense id');
+select tests.eq((select headers->>'x-push-secret' from tests.posts), 's3cret', 'sends the shared secret');
+-- A broken webhook must never block saving an expense.
+create or replace function net.http_post(url text, body jsonb, headers jsonb) returns bigint
+language plpgsql as $$ begin raise exception 'network down'; end $$;
+select tests.login('77777777-0000-0000-0000-000000000007');
+select tests.eq((public.create_expense((select v from tests.ctx where k='pg'), 'Bread', null, 20000, 'PKR',
+  '77777777-0000-0000-0000-000000000007', current_date, '[{"user_id":"77777777-0000-0000-0000-000000000007","share_minor":20000}]', gen_random_uuid())->>'title'), 'Bread', 'expense saves when push fails');
+reset role;
+drop schema net cascade;
+drop schema vault cascade;
+
+
+\echo '--- add contacts directly'
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('99999999-0000-0000-0000-000000000009', 'ira@example.com', '{"display_name":"Ira"}'),
+  ('aaaaaaaa-1111-0000-0000-00000000000a', 'jay@example.com', '{"display_name":"Jay"}'),
+  ('bbbbbbbb-1111-0000-0000-00000000000b', 'kim@example.com', '{"display_name":"Kim"}'),
+  ('cccccccc-1111-0000-0000-00000000000c', 'lee@example.com', '{"display_name":"Lee"}');
+select tests.login('aaaaaaaa-1111-0000-0000-00000000000a'); select public.set_my_phone('+92', '+923001111111');
+-- Two accounts claim the same number: never added directly.
+select tests.login('bbbbbbbb-1111-0000-0000-00000000000b'); select public.set_my_phone('+92', '+923002222222');
+select tests.login('cccccccc-1111-0000-0000-00000000000c'); select public.set_my_phone('+92', '+923002222222');
+select tests.login('99999999-0000-0000-0000-000000000009');
+insert into tests.ctx select 'cg', (public.create_group('Office lunch', null, 'PKR', gen_random_uuid())->>'id')::uuid;
+create temporary table cm as select public.contact_matches((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex'), encode(sha256(convert_to('+923002222222', 'UTF8')), 'hex'), encode(sha256(convert_to('+923009999999', 'UTF8')), 'hex')]) as j;
+grant select on cm to authenticated;
+select tests.eq((select jsonb_array_length(j) from cm), 2, 'only numbers on ESplit match');
+select tests.eq((select e->>'name' from cm, jsonb_array_elements(j) e where e->>'hash' = encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')), 'Jay', 'match shows the ESplit name');
+select tests.eq((select (e->>'in_group')::boolean from cm, jsonb_array_elements(j) e where e->>'hash' = encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')), false, 'not in the group yet');
+select tests.eq((select (e->>'ambiguous')::boolean from cm, jsonb_array_elements(j) e where e->>'hash' = encode(sha256(convert_to('+923002222222', 'UTF8')), 'hex')), true, 'shared number is flagged');
+select tests.eq((select e->'name' from cm, jsonb_array_elements(j) e where e->>'hash' = encode(sha256(convert_to('+923002222222', 'UTF8')), 'hex')), 'null'::jsonb, 'shared number shows no name');
+select tests.login('aaaaaaaa-1111-0000-0000-00000000000a');
+select tests.expect_error($$select public.contact_matches((select v from tests.ctx where k='cg'), array['x'])$$, 'NOT_GROUP_MEMBER', 'only members can match for a group');
+select tests.expect_error($$select public.add_contacts_to_group((select v from tests.ctx where k='cg'), array['x'])$$, 'NOT_GROUP_MEMBER', 'only members can add');
+select tests.login('99999999-0000-0000-0000-000000000009');
+select tests.expect_error($$select public.add_contacts_to_group((select v from tests.ctx where k='cg'), array[]::text[])$$, 'INVALID_INPUT', 'nobody to add');
+select tests.eq((public.add_contacts_to_group((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex'), encode(sha256(convert_to('+923002222222', 'UTF8')), 'hex'), encode(sha256(convert_to('+923009999999', 'UTF8')), 'hex')])->'added'),
+                '["aaaaaaaa-1111-0000-0000-00000000000a"]'::jsonb, 'adds the single owner, skips the shared number');
+select tests.eq((select status from public.group_members where group_id = (select v from tests.ctx where k='cg') and user_id = 'aaaaaaaa-1111-0000-0000-00000000000a'),
+                'active', 'added contact is an active member');
+select tests.eq((select count(*) from public.group_members where group_id = (select v from tests.ctx where k='cg') and user_id in ('bbbbbbbb-1111-0000-0000-00000000000b', 'cccccccc-1111-0000-0000-00000000000c')),
+                0::bigint, 'neither claimant of the shared number was added');
+select tests.eq((select count(*) from public.audit_events where group_id = (select v from tests.ctx where k='cg') and action = 'added'),
+                1::bigint, 'adding is in the activity history');
+select tests.eq((public.add_contacts_to_group((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')])->'added'), '[]'::jsonb, 'adding again is harmless');
+select tests.eq((select (e->>'in_group')::boolean
+                   from jsonb_array_elements(public.contact_matches((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')])) e), true, 'now shows as in the group');
+select public.archive_group((select v from tests.ctx where k='cg'));
+select tests.expect_error($$select public.add_contacts_to_group((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')])$$, 'GROUP_ARCHIVED', 'cannot add to an archived group');
+
 reset role;
 \echo 'ALL DATABASE TESTS PASSED'

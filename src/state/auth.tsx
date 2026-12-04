@@ -1,11 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { fetchMyProfile, Profile } from '../data/api';
+import { deleteMyAccount, fetchMyProfile, Profile, removeAvatar } from '../data/api';
 import { clearCache, readCache, writeCache } from '../data/cache';
 import { getLocalDb } from '../data/localDb';
 import { supabase } from '../data/supabase';
 import { DEFAULT_CURRENCY } from '../domain/currencies';
-import { AppError, toAppError, toAuthFailure } from '../domain/errors';
+import { AppError, AUTH_MESSAGES, toAppError, toAuthFailure } from '../domain/errors';
+import { forgetThisDevice } from './push';
 
 type AuthState = {
   ready: boolean;
@@ -32,6 +33,13 @@ type AuthState = {
   /** A reset code was accepted and the new password isn't set yet. */
   recovering: boolean;
   signOut: () => Promise<void>;
+  /** Checks the current password, then sets a new one. */
+  changePassword: (current: string, next: string) => Promise<void>;
+  /** Checks the current password, then emails a code to the new address. */
+  requestEmailChange: (password: string, newEmail: string) => Promise<void>;
+  verifyEmailChange: (newEmail: string, code: string) => Promise<void>;
+  /** Deletes the account for good (balances must be zero) and signs out on this device. */
+  deleteAccount: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthState | null>(null);
@@ -61,6 +69,18 @@ async function call<T extends { error: unknown }>(p: Promise<T>): Promise<T> {
     throw authError(res.error);
   }
   return res;
+}
+
+/** Re-checks the signed-in user's password before a sensitive change. */
+async function confirmPassword(email: string | undefined, password: string): Promise<void> {
+  if (!email) {
+    throw new AuthFailureError('Sign in again, then try once more.');
+  }
+  const { error } = await supabase().auth.signInWithPassword({ email, password });
+  if (error) {
+    const f = toAuthFailure(error);
+    throw new AuthFailureError(f.message === AUTH_MESSAGES.invalid_credentials ? 'Your current password is incorrect.' : f.message);
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -181,9 +201,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setRecovering(false);
         }
       },
+      async changePassword(current, next) {
+        await confirmPassword(session?.user.email, current);
+        await call(supabase().auth.updateUser({ password: next }));
+      },
+      async requestEmailChange(password, newEmail) {
+        await confirmPassword(session?.user.email, password);
+        await call(supabase().auth.updateUser({ email: newEmail.trim() }));
+      },
+      async verifyEmailChange(newEmail, code) {
+        await call(supabase().auth.verifyOtp({ email: newEmail.trim(), token: code.trim(), type: 'email_change' }));
+      },
+      async deleteAccount() {
+        if (profile?.avatar_path) {
+          await removeAvatar(profile.avatar_path);
+        }
+        await deleteMyAccount();
+        // The server already dropped this account's tokens with the login.
+        await forgetThisDevice();
+        signingOut.current = true;
+        try {
+          if (userId) {
+            await clearCache(await getLocalDb(), userId).catch(() => {});
+          }
+          // The login no longer exists on the server; just end it here.
+          await supabase().auth.signOut({ scope: 'local' });
+          setProfile(null);
+          setSessionExpired(false);
+        } finally {
+          signingOut.current = false;
+        }
+      },
       async signOut() {
         signingOut.current = true;
         try {
+          // Before the session ends: only the signed-in user may remove their token.
+          await forgetThisDevice();
           if (userId) {
             await clearCache(await getLocalDb(), userId).catch(() => {});
           }

@@ -42,6 +42,9 @@ At minimum, confirm questions 2–8. These choices affect schema, authorization 
 - Balance formula corrected from doc 04: `net = paid − owed + settlements_sent − settlements_received`.
 - Platform: adaptive iOS + Android. App name: ESplit. Audience: international.
 
+- Account deletion (2026-12-04): in-app, Profile → Delete account. Needs a zero balance in every group. Removes the login, email, phone and photo; the profile stays as a "Deleted user" tombstone so shared history and balances stay intact. A last admin's role passes to the longest-standing active member. Drafts: `docs/privacy-policy.md`, `docs/terms-of-service.md`.
+- Adding from contacts (2026-12-04): contacts on ESplit are added straight into the group (Add, or select several and add together), showing their ESplit name beside the contact name because phone numbers aren't verified. A number claimed by more than one account is never added directly; it falls back to the WhatsApp invite code. People not on ESplit still get the invite code.
+- Push notifications (2026-12-04): when an expense is added, every other active member gets "<name> added <amount> for <title>" titled with the group name. See `docs/push-notifications.md`.
+
 ## Still open
-- Account deletion process (required before public launch).
-- Receipt uploads, Google sign-in, notifications, deep-link invites.
+- Receipt uploads, Google sign-in, other notification types and preferences, deep-link invites.

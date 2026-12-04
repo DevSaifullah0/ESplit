@@ -6,7 +6,7 @@ export type IconName =
   | 'plus' | 'chevron' | 'users' | 'list' | 'person' | 'offline' | 'alert'
   | 'check' | 'share' | 'close' | 'retry' | 'settings' | 'swap' | 'trash' | 'edit' | 'link'
   | 'home' | 'chart' | 'search' | 'sun' | 'moon' | 'device' | 'arrowUp' | 'arrowDown' | 'clock' | 'logout'
-  | 'wallet' | 'calendar' | 'cloud' | 'eye' | 'eyeOff' | 'mail' | 'lock' | 'back' | 'camera';
+  | 'wallet' | 'calendar' | 'cloud' | 'eye' | 'eyeOff' | 'mail' | 'lock' | 'back' | 'camera' | 'bell';
 
 const paths: Record<IconName, React.ReactNode> = {
   home: <Path d="M3.5 10.5L12 3.5l8.5 7M5.5 9v11h13V9M10 20v-6h4v6" />,
@@ -35,6 +35,7 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   logout: <Path d="M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h10" />,
   wallet: <Path d="M4 7.5h14.5a1.5 1.5 0 011.5 1.5v9.5a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5v-13A1.5 1.5 0 015.5 4H16v3.5M16 13.5h.01" />,
+  bell: <Path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15l1.5-2zM10 20.5a2 2 0 004 0" />,
   calendar: <Path d="M5 5.5h14a1 1 0 011 1V19a1 1 0 01-1 1H5a1 1 0 01-1-1V6.5a1 1 0 011-1zM4 10h16M8.5 3.5v4M15.5 3.5v4" />,
   cloud: <Path d="M7 18.5a4.5 4.5 0 01-.6-9A6 6 0 0118 10.5a4 4 0 01-1 8H7z" />,
   plus: <Path d="M12 5v14M5 12h14" />,

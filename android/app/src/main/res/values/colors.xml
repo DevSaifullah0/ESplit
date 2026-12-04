@@ -1,4 +1,6 @@
 <resources>
     <!-- Launch background: brand deep emerald (src/theme/colors.ts brand.deepEmerald). -->
     <color name="board">#103D32</color>
+    <!-- Notification accent: brand emerald. -->
+    <color name="notification_accent">#1E8E65</color>
 </resources>

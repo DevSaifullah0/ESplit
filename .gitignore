@@ -77,3 +77,9 @@ yarn-error.log
 # Local env + generated config
 .env
 src/config/env.generated.ts
+
+# Firebase config and keys (see docs/push-notifications.md)
+android/app/google-services.json
+ios/GoogleService-Info.plist
+*service-account*.json
+*firebase-adminsdk*.json
