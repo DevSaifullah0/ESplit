@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "正在加载通知",
   "Loading settlements": "正在加载结算记录",
   "Loading your balances": "正在加载你的余额",
-  "Locked once money is recorded.": "记录金额后即锁定。",
   "Make admin": "设为管理员",
   "Make someone else an admin first.": "请先将其他人设为管理员。",
   "Makes the group read-only. History is kept.": "群组将变为只读。历史会保留。",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "无法打开这张照片。请换一张试试。",
   "That photo is too large. Choose a smaller one.": "照片太大。请选择较小的照片。",
   "The amount's currency doesn't match the group currency.": "金额的货币与群组货币不一致。",
-  "The currency can't be changed after expenses or settlements are recorded.": "记录支出或结算后无法更改货币。",
   "The payer is not an active member of this group.": "付款人不是此群组的活跃成员。",
   "The payer is not part of this split.": "付款人不在此次分摊中。",
   "The receipt couldn't be loaded.": "无法加载收据。",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} 取消归档了群组",
   "{who} updated the group details": "{who} 更新了群组详情",
   "≈ {currency} at the {date} market rate.": "≈ 按 {date} 市场汇率折算的 {currency}。",
+  "Amounts keep their numbers; only the currency changes.": "金额数字保持不变，只更改货币。",
+  "Change currency to {currency}?": "将货币更改为 {currency}？",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "本群组中的每笔金额都保持原数字，并为所有人改为 {currency}。用于修正设置错货币的群组。",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "部分金额不符合该货币的小数位数，因此群组无法切换到该货币。",
 };
 
 export default dict;

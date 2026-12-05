@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "กำลังโหลดการแจ้งเตือน",
   "Loading settlements": "กำลังโหลดการชำระหนี้",
   "Loading your balances": "กำลังโหลดยอดคงเหลือของคุณ",
-  "Locked once money is recorded.": "ล็อกเมื่อมีการบันทึกเงินแล้ว",
   "Make admin": "ตั้งเป็นผู้ดูแล",
   "Make someone else an admin first.": "ตั้งคนอื่นเป็นผู้ดูแลก่อน",
   "Makes the group read-only. History is kept.": "ทำให้กลุ่มเป็นแบบอ่านอย่างเดียว ประวัติจะถูกเก็บไว้",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "เปิดรูปภาพไม่ได้ ลองรูปอื่น",
   "That photo is too large. Choose a smaller one.": "รูปภาพใหญ่เกินไป เลือกรูปที่เล็กกว่า",
   "The amount's currency doesn't match the group currency.": "สกุลเงินของจำนวนเงินไม่ตรงกับสกุลเงินของกลุ่ม",
-  "The currency can't be changed after expenses or settlements are recorded.": "เปลี่ยนสกุลเงินไม่ได้หลังจากบันทึกค่าใช้จ่ายหรือการเคลียร์ยอดแล้ว",
   "The payer is not an active member of this group.": "ผู้จ่ายไม่ได้เป็นสมาชิกของกลุ่มแล้ว",
   "The payer is not part of this split.": "ผู้จ่ายไม่ได้อยู่ในการหารนี้",
   "The receipt couldn't be loaded.": "โหลดใบเสร็จไม่ได้",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} นำกลุ่มออกจากที่เก็บถาวร",
   "{who} updated the group details": "{who} อัปเดตรายละเอียดกลุ่ม",
   "≈ {currency} at the {date} market rate.": "≈ {currency} ตามอัตราตลาดวันที่ {date}",
+  "Amounts keep their numbers; only the currency changes.": "จำนวนเงินยังคงตัวเลขเดิม เปลี่ยนแค่สกุลเงิน",
+  "Change currency to {currency}?": "เปลี่ยนสกุลเงินเป็น {currency} ไหม",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "จำนวนเงินทุกรายการในกลุ่มนี้จะคงตัวเลขเดิมและเปลี่ยนเป็น {currency} สำหรับทุกคน ใช้เพื่อแก้กลุ่มที่ตั้งสกุลเงินผิด",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "บางจำนวนเงินไม่ตรงกับทศนิยมของสกุลเงินนี้ จึงเปลี่ยนกลุ่มไปใช้สกุลเงินนี้ไม่ได้",
 };
 
 export default dict;

@@ -308,24 +308,36 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
       <TextField label={t('Description')} value={description} onChangeText={setDescription} editable={editable} multiline maxLength={500} />
       <CurrencyField
         value={currency}
-        disabled={!editable || moneyRecorded}
+        disabled={!editable}
         onPress={() => navigation.navigate('CurrencyPicker', { selected: currency, returnTo: 'GroupSettings', groupId })}
-        helper={moneyRecorded ? t('Locked once money is recorded.') : undefined}
+        helper={moneyRecorded && editable ? t('Amounts keep their numbers; only the currency changes.') : undefined}
       />
       {editable ? (
         <Button
           label={t('Save changes')}
           disabled={!dirty || !!nameError}
           busy={busy}
-          onPress={() =>
-            run(async () => {
-              await updateGroup(groupId, name.trim(), description.trim() || null, currency);
-              invalidate(`group:${groupId}`);
-              invalidate('groups');
-              toast(t('Group updated'));
-              leave(() => navigation.goBack());
-            })
-          }
+          onPress={() => {
+            const save = () =>
+              run(async () => {
+                await updateGroup(groupId, name.trim(), description.trim() || null, currency);
+                invalidate(`group:${groupId}`);
+                invalidate('groups');
+                invalidate('activity');
+                toast(t('Group updated'));
+                leave(() => navigation.goBack());
+              });
+            // Relabelling every recorded amount affects everyone, so it is confirmed first.
+            if (moneyRecorded && currency !== data.group.base_currency) {
+              showDialog(
+                t('Change currency to {currency}?', { currency }),
+                t('Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.', { currency }),
+                [{ text: t('Cancel'), style: 'cancel' }, { text: t('Change'), onPress: save }],
+              );
+            } else {
+              save();
+            }
+          }}
         />
       ) : null}
       {!archived ? <MuteRow groupId={groupId} /> : null}

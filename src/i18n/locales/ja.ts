@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "通知を読み込み中",
   "Loading settlements": "精算を読み込み中",
   "Loading your balances": "残高を読み込み中",
-  "Locked once money is recorded.": "金額を記録すると変更できなくなります。",
   "Make admin": "管理者にする",
   "Make someone else an admin first.": "先に他の人を管理者にしてください。",
   "Makes the group read-only. History is kept.": "グループが閲覧のみになります。履歴は残ります。",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "この写真を開けませんでした。別の写真をお試しください。",
   "That photo is too large. Choose a smaller one.": "写真のサイズが大きすぎます。小さいものを選んでください。",
   "The amount's currency doesn't match the group currency.": "金額の通貨がグループの通貨と一致しません。",
-  "The currency can't be changed after expenses or settlements are recorded.": "支出や精算を記録した後は通貨を変更できません。",
   "The payer is not an active member of this group.": "支払った人はこのグループの有効なメンバーではありません。",
   "The payer is not part of this split.": "支払った人がこの割り勘に含まれていません。",
   "The receipt couldn't be loaded.": "レシートを読み込めませんでした。",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} がグループのアーカイブを解除しました",
   "{who} updated the group details": "{who} がグループの詳細を更新しました",
   "≈ {currency} at the {date} market rate.": "≈ {date} の市場レートで換算した {currency}。",
+  "Amounts keep their numbers; only the currency changes.": "金額の数字はそのままで、通貨だけが変わります。",
+  "Change currency to {currency}?": "通貨を {currency} に変更しますか？",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "このグループのすべての金額は数字をそのまま保ち、全員に対して {currency} に切り替わります。間違った通貨で作成したグループを直すときに使います。",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "一部の金額がこの通貨の小数桁数に合わないため、グループをこの通貨に切り替えられません。",
 };
 
 export default dict;

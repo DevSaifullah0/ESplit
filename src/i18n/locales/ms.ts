@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Memuatkan pemberitahuan",
   "Loading settlements": "Memuatkan penyelesaian",
   "Loading your balances": "Memuatkan baki anda",
-  "Locked once money is recorded.": "Dikunci sebaik wang direkodkan.",
   "Make admin": "Jadikan pentadbir",
   "Make someone else an admin first.": "Jadikan orang lain pentadbir dahulu.",
   "Makes the group read-only. History is kept.": "Menjadikan kumpulan baca sahaja. Sejarah disimpan.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Foto itu tidak dapat dibuka. Cuba yang lain.",
   "That photo is too large. Choose a smaller one.": "Foto itu terlalu besar. Pilih yang lebih kecil.",
   "The amount's currency doesn't match the group currency.": "Mata wang jumlah tidak sepadan dengan mata wang kumpulan.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Mata wang tidak boleh ditukar selepas perbelanjaan atau penyelesaian direkodkan.",
   "The payer is not an active member of this group.": "Pembayar bukan ahli aktif kumpulan ini.",
   "The payer is not part of this split.": "Pembayar bukan sebahagian daripada pembahagian ini.",
   "The receipt couldn't be loaded.": "Resit tidak dapat dimuatkan.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} menyaharkibkan kumpulan",
   "{who} updated the group details": "{who} mengemas kini butiran kumpulan",
   "≈ {currency} at the {date} market rate.": "≈ {currency} pada kadar pasaran {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Angka jumlah kekal; hanya mata wang yang berubah.",
+  "Change currency to {currency}?": "Tukar mata wang kepada {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Setiap jumlah dalam kumpulan ini mengekalkan angkanya dan bertukar kepada {currency} untuk semua orang. Gunakan ini untuk membetulkan kumpulan yang dibuat dengan mata wang yang salah.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Sesetengah jumlah tidak sesuai dengan tempat perpuluhan mata wang ini, jadi kumpulan tidak boleh bertukar kepadanya.",
 };
 
 export default dict;

@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "ਸੂਚਨਾਵਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ",
   "Loading settlements": "ਨਿਪਟਾਰੇ ਲੋਡ ਹੋ ਰਹੇ ਹਨ",
   "Loading your balances": "ਤੁਹਾਡੇ ਬਕਾਏ ਲੋਡ ਹੋ ਰਹੇ ਹਨ",
-  "Locked once money is recorded.": "ਪੈਸੇ ਦਰਜ ਹੋਣ ਤੋਂ ਬਾਅਦ ਲਾਕ ਹੋ ਜਾਂਦਾ ਹੈ।",
   "Make admin": "ਐਡਮਿਨ ਬਣਾਓ",
   "Make someone else an admin first.": "ਪਹਿਲਾਂ ਕਿਸੇ ਹੋਰ ਨੂੰ ਐਡਮਿਨ ਬਣਾਓ।",
   "Makes the group read-only. History is kept.": "ਗਰੁੱਪ ਨੂੰ ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ ਬਣਾਉਂਦਾ ਹੈ। ਇਤਿਹਾਸ ਰੱਖਿਆ ਜਾਂਦਾ ਹੈ।",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "ਤਸਵੀਰ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕੀ। ਕੋਈ ਹੋਰ ਅਜ਼ਮਾਓ।",
   "That photo is too large. Choose a smaller one.": "ਤਸਵੀਰ ਬਹੁਤ ਵੱਡੀ ਹੈ। ਛੋਟੀ ਚੁਣੋ।",
   "The amount's currency doesn't match the group currency.": "ਰਕਮ ਦੀ ਮੁਦਰਾ ਗਰੁੱਪ ਦੀ ਮੁਦਰਾ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੀ।",
-  "The currency can't be changed after expenses or settlements are recorded.": "ਖਰਚੇ ਜਾਂ ਨਿਪਟਾਰੇ ਦਰਜ ਹੋਣ ਤੋਂ ਬਾਅਦ ਮੁਦਰਾ ਨਹੀਂ ਬਦਲੀ ਜਾ ਸਕਦੀ।",
   "The payer is not an active member of this group.": "ਭੁਗਤਾਨ ਕਰਨ ਵਾਲਾ ਗਰੁੱਪ ਦਾ ਸਰਗਰਮ ਮੈਂਬਰ ਨਹੀਂ ਹੈ।",
   "The payer is not part of this split.": "ਭੁਗਤਾਨ ਕਰਨ ਵਾਲਾ ਇਸ ਵੰਡ ਵਿੱਚ ਨਹੀਂ ਹੈ।",
   "The receipt couldn't be loaded.": "ਰਸੀਦ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ।",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} ਨੇ ਗਰੁੱਪ ਨੂੰ ਪੁਰਾਲੇਖ ਤੋਂ ਵਾਪਸ ਲਿਆਂਦਾ",
   "{who} updated the group details": "{who} ਨੇ ਗਰੁੱਪ ਦੇ ਵੇਰਵੇ ਅੱਪਡੇਟ ਕੀਤੇ",
   "≈ {currency} at the {date} market rate.": "≈ {date} ਦੀ ਬਾਜ਼ਾਰ ਦਰ ਤੇ {currency}।",
+  "Amounts keep their numbers; only the currency changes.": "ਰਕਮਾਂ ਦੇ ਅੰਕ ਉਹੀ ਰਹਿਣਗੇ, ਸਿਰਫ਼ ਮੁਦਰਾ ਬਦਲੇਗੀ।",
+  "Change currency to {currency}?": "ਕੀ ਮੁਦਰਾ {currency} ਵਿੱਚ ਬਦਲਣੀ ਹੈ?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "ਇਸ ਗਰੁੱਪ ਦੀ ਹਰ ਰਕਮ ਦਾ ਅੰਕ ਉਹੀ ਰਹੇਗਾ ਅਤੇ ਸਭ ਲਈ {currency} ਵਿੱਚ ਬਦਲ ਜਾਵੇਗਾ। ਗਲਤ ਮੁਦਰਾ ਵਿੱਚ ਬਣੇ ਗਰੁੱਪ ਨੂੰ ਠੀਕ ਕਰਨ ਲਈ ਇਹ ਵਰਤੋ।",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "ਕੁਝ ਰਕਮਾਂ ਇਸ ਮੁਦਰਾ ਦੇ ਦਸ਼ਮਲਵ ਥਾਂਵਾਂ ਵਿੱਚ ਪੂਰੀਆਂ ਨਹੀਂ ਆਉਂਦੀਆਂ, ਇਸ ਲਈ ਗਰੁੱਪ ਇਸ ਵਿੱਚ ਨਹੀਂ ਬਦਲ ਸਕਦਾ।",
 };
 
 export default dict;

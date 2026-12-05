@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Memuat notifikasi",
   "Loading settlements": "Memuat pelunasan",
   "Loading your balances": "Memuat saldo Anda",
-  "Locked once money is recorded.": "Terkunci setelah uang dicatat.",
   "Make admin": "Jadikan admin",
   "Make someone else an admin first.": "Jadikan orang lain admin dulu.",
   "Makes the group read-only. History is kept.": "Membuat grup hanya bisa dibaca. Riwayat tetap disimpan.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Foto itu tidak bisa dibuka. Coba yang lain.",
   "That photo is too large. Choose a smaller one.": "Foto itu terlalu besar. Pilih yang lebih kecil.",
   "The amount's currency doesn't match the group currency.": "Mata uang jumlah tidak sama dengan mata uang grup.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Mata uang tidak bisa diubah setelah ada pengeluaran atau pelunasan tercatat.",
   "The payer is not an active member of this group.": "Pembayar bukan anggota aktif grup ini.",
   "The payer is not part of this split.": "Pembayar bukan bagian dari pembagian ini.",
   "The receipt couldn't be loaded.": "Struk tidak dapat dimuat.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} membuka grup dari arsip",
   "{who} updated the group details": "{who} memperbarui detail grup",
   "≈ {currency} at the {date} market rate.": "≈ {currency} dengan kurs pasar {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Angka jumlahnya tetap; hanya mata uangnya yang berubah.",
+  "Change currency to {currency}?": "Ganti mata uang ke {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Setiap jumlah di grup ini tetap angkanya dan berganti ke {currency} untuk semua orang. Gunakan ini untuk memperbaiki grup yang dibuat dengan mata uang yang salah.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Beberapa jumlah tidak sesuai dengan desimal mata uang ini, jadi grup tidak bisa beralih ke sana.",
 };
 
 export default dict;

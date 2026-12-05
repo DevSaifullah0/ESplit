@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Meldingen laden",
   "Loading settlements": "Verrekeningen laden",
   "Loading your balances": "Je saldi laden",
-  "Locked once money is recorded.": "Vergrendeld zodra er geld is vastgelegd.",
   "Make admin": "Beheerder maken",
   "Make someone else an admin first.": "Maak eerst iemand anders beheerder.",
   "Makes the group read-only. History is kept.": "Maakt de groep alleen-lezen. De geschiedenis blijft bewaard.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Die foto kon niet worden geopend. Probeer een andere.",
   "That photo is too large. Choose a smaller one.": "Die foto is te groot. Kies een kleinere.",
   "The amount's currency doesn't match the group currency.": "De valuta van het bedrag komt niet overeen met de groepsvaluta.",
-  "The currency can't be changed after expenses or settlements are recorded.": "De valuta kan niet meer worden gewijzigd nadat er uitgaven of verrekeningen zijn vastgelegd.",
   "The payer is not an active member of this group.": "De betaler is geen actief lid van deze groep.",
   "The payer is not part of this split.": "De betaler maakt geen deel uit van deze verdeling.",
   "The receipt couldn't be loaded.": "De bon kon niet worden geladen.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} heeft de groep uit het archief gehaald",
   "{who} updated the group details": "{who} heeft de groepsgegevens bijgewerkt",
   "≈ {currency} at the {date} market rate.": "≈ {currency} tegen de marktkoers van {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Bedragen houden hun getal; alleen de valuta verandert.",
+  "Change currency to {currency}?": "Valuta wijzigen naar {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Elk bedrag in deze groep houdt zijn getal en gaat voor iedereen over naar {currency}. Gebruik dit om een groep met de verkeerde valuta te corrigeren.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Sommige bedragen passen niet bij de decimalen van deze valuta, dus de groep kan er niet naar overstappen.",
 };
 
 export default dict;

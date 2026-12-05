@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Carregando notificações",
   "Loading settlements": "Carregando acertos",
   "Loading your balances": "Carregando seus saldos",
-  "Locked once money is recorded.": "Fica bloqueado depois que há valores registrados.",
   "Make admin": "Tornar admin",
   "Make someone else an admin first.": "Torne outra pessoa admin primeiro.",
   "Makes the group read-only. History is kept.": "Deixa o grupo somente leitura. O histórico é mantido.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Não foi possível abrir essa foto. Tente outra.",
   "That photo is too large. Choose a smaller one.": "Essa foto é muito grande. Escolha uma menor.",
   "The amount's currency doesn't match the group currency.": "A moeda do valor não corresponde à moeda do grupo.",
-  "The currency can't be changed after expenses or settlements are recorded.": "A moeda não pode ser alterada depois que despesas ou acertos são registrados.",
   "The payer is not an active member of this group.": "Quem pagou não é membro ativo deste grupo.",
   "The payer is not part of this split.": "Quem pagou não faz parte desta divisão.",
   "The receipt couldn't be loaded.": "Não foi possível carregar o recibo.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} desarquivou o grupo",
   "{who} updated the group details": "{who} atualizou os detalhes do grupo",
   "≈ {currency} at the {date} market rate.": "≈ {currency} pela cotação de mercado de {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Os valores mantêm o número; só a moeda muda.",
+  "Change currency to {currency}?": "Mudar a moeda para {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Cada valor deste grupo mantém o número e passa para {currency} para todos. Use isto para corrigir um grupo criado com a moeda errada.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Alguns valores não cabem nas casas decimais desta moeda, por isso o grupo não pode mudar para ela.",
 };
 
 export default dict;

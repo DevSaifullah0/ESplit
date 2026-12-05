@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Mitteilungen werden geladen",
   "Loading settlements": "Ausgleiche werden geladen",
   "Loading your balances": "Deine Salden werden geladen",
-  "Locked once money is recorded.": "Gesperrt, sobald Geld erfasst ist.",
   "Make admin": "Zum Admin machen",
   "Make someone else an admin first.": "Mach zuerst jemand anderen zum Admin.",
   "Makes the group read-only. History is kept.": "Macht die Gruppe schreibgeschützt. Der Verlauf bleibt erhalten.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Dieses Foto konnte nicht geöffnet werden. Probier ein anderes.",
   "That photo is too large. Choose a smaller one.": "Dieses Foto ist zu groß. Wähle ein kleineres.",
   "The amount's currency doesn't match the group currency.": "Die Währung des Betrags passt nicht zur Gruppenwährung.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Die Währung kann nicht mehr geändert werden, sobald Ausgaben oder Ausgleiche erfasst sind.",
   "The payer is not an active member of this group.": "Der Zahler ist kein aktives Mitglied dieser Gruppe.",
   "The payer is not part of this split.": "Der Zahler ist nicht Teil dieser Aufteilung.",
   "The receipt couldn't be loaded.": "Der Beleg konnte nicht geladen werden.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} hat die Gruppe wiederhergestellt",
   "{who} updated the group details": "{who} hat die Gruppendetails aktualisiert",
   "≈ {currency} at the {date} market rate.": "≈ {currency} zum Marktkurs vom {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Beträge behalten ihre Zahl, nur die Währung ändert sich.",
+  "Change currency to {currency}?": "Währung zu {currency} ändern?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Jeder Betrag in dieser Gruppe behält seine Zahl und wechselt für alle zu {currency}. Nutze das, um eine Gruppe mit falscher Währung zu korrigieren.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Einige Beträge passen nicht zu den Nachkommastellen dieser Währung, daher kann die Gruppe nicht zu ihr wechseln.",
 };
 
 export default dict;

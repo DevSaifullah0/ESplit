@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Se încarcă notificările",
   "Loading settlements": "Se încarcă decontările",
   "Loading your balances": "Se încarcă soldurile tale",
-  "Locked once money is recorded.": "Blocat după ce se înregistrează bani.",
   "Make admin": "Fă admin",
   "Make someone else an admin first.": "Fă mai întâi pe altcineva admin.",
   "Makes the group read-only. History is kept.": "Face grupul doar pentru citire. Istoricul se păstrează.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Imaginea nu s-a putut deschide. Încearcă alta.",
   "That photo is too large. Choose a smaller one.": "Imaginea este prea mare. Alege una mai mică.",
   "The amount's currency doesn't match the group currency.": "Moneda sumei nu se potrivește cu cea a grupului.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Moneda nu mai poate fi schimbată după ce s-au înregistrat cheltuieli sau decontări.",
   "The payer is not an active member of this group.": "Plătitorul nu este membru activ al grupului.",
   "The payer is not part of this split.": "Plătitorul nu face parte din această împărțire.",
   "The receipt couldn't be loaded.": "Bonul nu s-a putut încărca.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} a scos grupul din arhivă",
   "{who} updated the group details": "{who} a actualizat detaliile grupului",
   "≈ {currency} at the {date} market rate.": "≈ {currency} la cursul pieței din {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Sumele își păstrează numerele; se schimbă doar moneda.",
+  "Change currency to {currency}?": "Schimbi moneda în {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Fiecare sumă din acest grup își păstrează numărul și trece în {currency} pentru toți. Folosește asta pentru a corecta un grup creat cu moneda greșită.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Unele sume nu se potrivesc cu zecimalele acestei monede, așa că grupul nu poate trece la ea.",
 };
 
 export default dict;

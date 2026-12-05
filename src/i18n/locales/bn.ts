@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "নোটিফিকেশন লোড হচ্ছে",
   "Loading settlements": "নিষ্পত্তি লোড হচ্ছে",
   "Loading your balances": "আপনার ব্যালান্স লোড হচ্ছে",
-  "Locked once money is recorded.": "টাকা লেখা হলে আর বদলানো যায় না।",
   "Make admin": "অ্যাডমিন করুন",
   "Make someone else an admin first.": "আগে অন্য কাউকে অ্যাডমিন করুন।",
   "Makes the group read-only. History is kept.": "গ্রুপটি শুধু দেখার জন্য হয়ে যায়। ইতিহাস থাকে।",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "ছবিটি খোলা যায়নি। অন্য একটি চেষ্টা করুন।",
   "That photo is too large. Choose a smaller one.": "ছবিটি অনেক বড়। ছোট একটি বেছে নিন।",
   "The amount's currency doesn't match the group currency.": "পরিমাণের মুদ্রা গ্রুপের মুদ্রার সাথে মেলে না।",
-  "The currency can't be changed after expenses or settlements are recorded.": "খরচ বা নিষ্পত্তি লেখার পর মুদ্রা বদলানো যায় না।",
   "The payer is not an active member of this group.": "দাতা এই গ্রুপের সক্রিয় সদস্য নন।",
   "The payer is not part of this split.": "দাতা এই ভাগের অংশ নন।",
   "The receipt couldn't be loaded.": "রসিদ লোড করা যায়নি।",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} গ্রুপ আনআর্কাইভ করেছেন",
   "{who} updated the group details": "{who} গ্রুপের তথ্য আপডেট করেছেন",
   "≈ {currency} at the {date} market rate.": "≈ {date} তারিখের বাজার দরে {currency}।",
+  "Amounts keep their numbers; only the currency changes.": "টাকার অঙ্ক একই থাকবে, শুধু মুদ্রা বদলাবে।",
+  "Change currency to {currency}?": "মুদ্রা {currency}-এ বদলাবেন?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "এই গ্রুপের প্রতিটি অঙ্ক একই থাকবে এবং সবার জন্য {currency}-এ বদলে যাবে। ভুল মুদ্রায় তৈরি গ্রুপ ঠিক করতে এটি ব্যবহার করুন।",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "কিছু অঙ্ক এই মুদ্রার দশমিক ঘরে মেলে না, তাই গ্রুপটি এতে বদলানো যাবে না।",
 };
 
 export default dict;

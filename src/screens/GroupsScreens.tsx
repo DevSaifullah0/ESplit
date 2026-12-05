@@ -297,7 +297,6 @@ export function CreateGroupScreen({ navigation, route }: ScreenProps<'CreateGrou
       <CurrencyField
         value={currency}
         onPress={() => navigation.navigate('CurrencyPicker', { selected: currency, returnTo: 'CreateGroup' })}
-        helper={t('Locked once money is recorded.')}
       />
       <Button label={t('Create group')} disabled={!name.trim()} busy={busy} onPress={save} />
     </Screen>

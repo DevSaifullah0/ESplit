@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "جارٍ تحميل الإشعارات",
   "Loading settlements": "جارٍ تحميل التسويات",
   "Loading your balances": "جارٍ تحميل أرصدتك",
-  "Locked once money is recorded.": "يُقفل بعد تسجيل أي مبلغ.",
   "Make admin": "تعيين كمشرف",
   "Make someone else an admin first.": "اجعل شخصًا آخر مشرفًا أولًا.",
   "Makes the group read-only. History is kept.": "يجعل المجموعة للقراءة فقط. يُحتفظ بالسجل.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "تعذّر فتح هذه الصورة. جرّب صورة أخرى.",
   "That photo is too large. Choose a smaller one.": "هذه الصورة كبيرة جدًا. اختر صورة أصغر.",
   "The amount's currency doesn't match the group currency.": "عملة المبلغ لا تطابق عملة المجموعة.",
-  "The currency can't be changed after expenses or settlements are recorded.": "لا يمكن تغيير العملة بعد تسجيل مصروفات أو تسويات.",
   "The payer is not an active member of this group.": "الدافع ليس عضوًا نشطًا في هذه المجموعة.",
   "The payer is not part of this split.": "الدافع ليس جزءًا من هذا التقسيم.",
   "The receipt couldn't be loaded.": "تعذّر تحميل الإيصال.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "ألغى {who} أرشفة المجموعة",
   "{who} updated the group details": "حدّث {who} تفاصيل المجموعة",
   "≈ {currency} at the {date} market rate.": "≈ {currency} بسعر السوق في {date}.",
+  "Amounts keep their numbers; only the currency changes.": "تبقى المبالغ بأرقامها، وتتغير العملة فقط.",
+  "Change currency to {currency}?": "تغيير العملة إلى {currency}؟",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "يحتفظ كل مبلغ في هذه المجموعة برقمه ويتحول إلى {currency} للجميع. استخدم هذا لتصحيح مجموعة أُنشئت بعملة خاطئة.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "بعض المبالغ لا تتوافق مع المنازل العشرية لهذه العملة، لذا لا يمكن تحويل المجموعة إليها.",
 };
 
 export default dict;

@@ -12,7 +12,7 @@ export const ERROR_MESSAGES = {
   INVALID_PAYER: tk('The payer is not an active member of this group.'),
   INVALID_PARTICIPANT: tk('Someone in this split is no longer an active member of the group.'),
   CURRENCY_MISMATCH: tk("The amount's currency doesn't match the group currency."),
-  CURRENCY_LOCKED: tk("The currency can't be changed after expenses or settlements are recorded."),
+  CURRENCY_LOCKED: tk("Some amounts don't fit this currency's decimal places, so the group can't switch to it."),
   IDEMPOTENCY_CONFLICT: tk('This request conflicts with an earlier one. Please review and save again.'),
   STALE_VERSION: tk('Someone else changed this expense. Reload it and try again.'),
   EXPENSE_VOIDED: tk('This expense has been deleted.'),

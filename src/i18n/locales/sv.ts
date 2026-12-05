@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Läser in aviseringar",
   "Loading settlements": "Läser in regleringar",
   "Loading your balances": "Läser in dina saldon",
-  "Locked once money is recorded.": "Låses när pengar har registrerats.",
   "Make admin": "Gör till admin",
   "Make someone else an admin first.": "Gör någon annan till admin först.",
   "Makes the group read-only. History is kept.": "Gör gruppen skrivskyddad. Historiken sparas.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Bilden kunde inte öppnas. Prova en annan.",
   "That photo is too large. Choose a smaller one.": "Bilden är för stor. Välj en mindre.",
   "The amount's currency doesn't match the group currency.": "Beloppets valuta matchar inte gruppens valuta.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Valutan kan inte ändras efter att utgifter eller regleringar har registrerats.",
   "The payer is not an active member of this group.": "Betalaren är inte aktiv medlem i gruppen.",
   "The payer is not part of this split.": "Betalaren ingår inte i den här fördelningen.",
   "The receipt couldn't be loaded.": "Kvittot kunde inte läsas in.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} återställde gruppen från arkivet",
   "{who} updated the group details": "{who} uppdaterade gruppens uppgifter",
   "≈ {currency} at the {date} market rate.": "≈ {currency} till marknadskursen {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Beloppen behåller sina siffror; bara valutan ändras.",
+  "Change currency to {currency}?": "Byta valuta till {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Varje belopp i gruppen behåller sin siffra och byter till {currency} för alla. Använd detta för att rätta en grupp som skapades i fel valuta.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Vissa belopp passar inte valutans decimaler, så gruppen kan inte byta till den.",
 };
 
 export default dict;

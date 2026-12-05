@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Загрузка уведомлений",
   "Loading settlements": "Загрузка расчётов",
   "Loading your balances": "Загрузка ваших балансов",
-  "Locked once money is recorded.": "Блокируется после записи денег.",
   "Make admin": "Сделать администратором",
   "Make someone else an admin first.": "Сначала сделайте администратором кого-то другого.",
   "Makes the group read-only. History is kept.": "Группа станет доступна только для чтения. История сохранится.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Не удалось открыть фото. Попробуйте другое.",
   "That photo is too large. Choose a smaller one.": "Фото слишком большое. Выберите поменьше.",
   "The amount's currency doesn't match the group currency.": "Валюта суммы не совпадает с валютой группы.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Валюту нельзя изменить после записи расходов или расчётов.",
   "The payer is not an active member of this group.": "Плательщик не является активным участником группы.",
   "The payer is not part of this split.": "Плательщик не участвует в этом разделении.",
   "The receipt couldn't be loaded.": "Не удалось загрузить чек.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} вернул(а) группу из архива",
   "{who} updated the group details": "{who} обновил(а) данные группы",
   "≈ {currency} at the {date} market rate.": "≈ {currency} по рыночному курсу на {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Суммы сохранят свои числа, изменится только валюта.",
+  "Change currency to {currency}?": "Сменить валюту на {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Каждая сумма в этой группе сохранит своё число и для всех перейдёт в {currency}. Используйте это, чтобы исправить группу, созданную в неверной валюте.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Некоторые суммы не укладываются в десятичные знаки этой валюты, поэтому группу нельзя перевести на неё.",
 };
 
 export default dict;

@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "알림을 불러오는 중",
   "Loading settlements": "정산 내역을 불러오는 중",
   "Loading your balances": "내 잔액을 불러오는 중",
-  "Locked once money is recorded.": "금액이 기록되면 잠깁니다.",
   "Make admin": "관리자로 지정",
   "Make someone else an admin first.": "먼저 다른 사람을 관리자로 지정하세요.",
   "Makes the group read-only. History is kept.": "그룹이 읽기 전용이 됩니다. 내역은 유지됩니다.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "사진을 열 수 없습니다. 다른 사진을 시도하세요.",
   "That photo is too large. Choose a smaller one.": "사진이 너무 큽니다. 더 작은 사진을 선택하세요.",
   "The amount's currency doesn't match the group currency.": "금액의 통화가 그룹 통화와 일치하지 않습니다.",
-  "The currency can't be changed after expenses or settlements are recorded.": "지출이나 정산이 기록된 후에는 통화를 변경할 수 없습니다.",
   "The payer is not an active member of this group.": "결제한 사람이 이 그룹의 활성 멤버가 아닙니다.",
   "The payer is not part of this split.": "결제한 사람이 이 나누기에 포함되어 있지 않습니다.",
   "The receipt couldn't be loaded.": "영수증을 불러올 수 없습니다.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who}: 그룹 보관 해제",
   "{who} updated the group details": "{who}: 그룹 정보 업데이트",
   "≈ {currency} at the {date} market rate.": "≈ {date} 시장 환율 기준 {currency}.",
+  "Amounts keep their numbers; only the currency changes.": "금액 숫자는 그대로이고 통화만 바뀝니다.",
+  "Change currency to {currency}?": "통화를 {currency}(으)로 변경할까요?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "이 그룹의 모든 금액은 숫자를 유지한 채 모두에게 {currency}(으)로 바뀝니다. 잘못된 통화로 만든 그룹을 바로잡을 때 사용하세요.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "일부 금액이 이 통화의 소수 자릿수에 맞지 않아 그룹을 이 통화로 바꿀 수 없습니다.",
 };
 
 export default dict;

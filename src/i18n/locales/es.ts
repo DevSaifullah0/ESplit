@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Cargando notificaciones",
   "Loading settlements": "Cargando liquidaciones",
   "Loading your balances": "Cargando tus saldos",
-  "Locked once money is recorded.": "Se bloquea cuando se registra dinero.",
   "Make admin": "Hacer administrador",
   "Make someone else an admin first.": "Haz administrador a otra persona primero.",
   "Makes the group read-only. History is kept.": "El grupo pasa a solo lectura. El historial se conserva.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "No se pudo abrir esa foto. Prueba con otra.",
   "That photo is too large. Choose a smaller one.": "Esa foto es demasiado grande. Elige una más pequeña.",
   "The amount's currency doesn't match the group currency.": "La moneda del importe no coincide con la del grupo.",
-  "The currency can't be changed after expenses or settlements are recorded.": "La moneda no se puede cambiar después de registrar gastos o liquidaciones.",
   "The payer is not an active member of this group.": "Quien pagó no es miembro activo de este grupo.",
   "The payer is not part of this split.": "Quien pagó no forma parte de este reparto.",
   "The receipt couldn't be loaded.": "No se pudo cargar el recibo.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} desarchivó el grupo",
   "{who} updated the group details": "{who} actualizó los datos del grupo",
   "≈ {currency} at the {date} market rate.": "≈ {currency} al tipo de mercado del {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Los importes mantienen su número; solo cambia la moneda.",
+  "Change currency to {currency}?": "¿Cambiar la moneda a {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Cada importe de este grupo mantiene su número y pasa a {currency} para todos. Úsalo para corregir un grupo creado con la moneda equivocada.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Algunos importes no encajan con los decimales de esta moneda, así que el grupo no puede cambiar a ella.",
 };
 
 export default dict;

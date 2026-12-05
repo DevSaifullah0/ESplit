@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "بارگیری اعلان‌ها",
   "Loading settlements": "بارگیری تسویه‌ها",
   "Loading your balances": "بارگیری ترازهای شما",
-  "Locked once money is recorded.": "پس از ثبت پول قفل می‌شود.",
   "Make admin": "مدیر کردن",
   "Make someone else an admin first.": "اول کس دیگری را مدیر کنید.",
   "Makes the group read-only. History is kept.": "گروه فقط‌خواندنی می‌شود. سابقه حفظ می‌شود.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "این عکس باز نشد. عکس دیگری امتحان کنید.",
   "That photo is too large. Choose a smaller one.": "این عکس خیلی بزرگ است. عکس کوچک‌تری انتخاب کنید.",
   "The amount's currency doesn't match the group currency.": "ارز مبلغ با ارز گروه یکی نیست.",
-  "The currency can't be changed after expenses or settlements are recorded.": "پس از ثبت هزینه یا تسویه، ارز قابل تغییر نیست.",
   "The payer is not an active member of this group.": "پرداخت‌کننده عضو فعال این گروه نیست.",
   "The payer is not part of this split.": "پرداخت‌کننده بخشی از این تقسیم نیست.",
   "The receipt couldn't be loaded.": "رسید بارگیری نشد.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} گروه را از بایگانی خارج کرد",
   "{who} updated the group details": "{who} جزئیات گروه را به‌روز کرد",
   "≈ {currency} at the {date} market rate.": "≈ {currency} به نرخ بازار {date}.",
+  "Amounts keep their numbers; only the currency changes.": "مبالغ همان عدد را نگه می‌دارند و فقط واحد پول تغییر می‌کند.",
+  "Change currency to {currency}?": "واحد پول به {currency} تغییر کند؟",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "هر مبلغ در این گروه عدد خود را نگه می‌دارد و برای همه به {currency} تغییر می‌کند. از این برای اصلاح گروهی که با واحد پول اشتباه ساخته شده استفاده کنید.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "برخی مبالغ با رقم‌های اعشاری این واحد پول جور نیستند، پس گروه نمی‌تواند به آن تغییر کند.",
 };
 
 export default dict;

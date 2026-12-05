@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Φόρτωση ειδοποιήσεων",
   "Loading settlements": "Φόρτωση εξοφλήσεων",
   "Loading your balances": "Φόρτωση των υπολοίπων σας",
-  "Locked once money is recorded.": "Κλειδώνει μόλις καταγραφούν χρήματα.",
   "Make admin": "Ορισμός ως διαχειριστή",
   "Make someone else an admin first.": "Ορίστε πρώτα άλλον διαχειριστή.",
   "Makes the group read-only. History is kept.": "Κάνει την ομάδα μόνο για ανάγνωση. Το ιστορικό διατηρείται.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Η εικόνα δεν άνοιξε. Δοκιμάστε άλλη.",
   "That photo is too large. Choose a smaller one.": "Η εικόνα είναι πολύ μεγάλη. Επιλέξτε μικρότερη.",
   "The amount's currency doesn't match the group currency.": "Το νόμισμα του ποσού δεν ταιριάζει με το νόμισμα της ομάδας.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Το νόμισμα δεν αλλάζει αφού καταγραφούν έξοδα ή εξοφλήσεις.",
   "The payer is not an active member of this group.": "Αυτός που πλήρωσε δεν είναι ενεργό μέλος της ομάδας.",
   "The payer is not part of this split.": "Αυτός που πλήρωσε δεν περιλαμβάνεται σε αυτόν τον διαμοιρασμό.",
   "The receipt couldn't be loaded.": "Η απόδειξη δεν φορτώθηκε.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} έβγαλε την ομάδα από το αρχείο",
   "{who} updated the group details": "{who} ενημέρωσε τα στοιχεία της ομάδας",
   "≈ {currency} at the {date} market rate.": "≈ {currency} με τιμή αγοράς στις {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Τα ποσά κρατούν τους αριθμούς τους· αλλάζει μόνο το νόμισμα.",
+  "Change currency to {currency}?": "Αλλαγή νομίσματος σε {currency};",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Κάθε ποσό σε αυτή την ομάδα κρατά τον αριθμό του και αλλάζει σε {currency} για όλους. Χρησιμοποιήστε το για να διορθώσετε ομάδα που δημιουργήθηκε με λάθος νόμισμα.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Ορισμένα ποσά δεν ταιριάζουν στα δεκαδικά αυτού του νομίσματος, οπότε η ομάδα δεν μπορεί να αλλάξει σε αυτό.",
 };
 
 export default dict;

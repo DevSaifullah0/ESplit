@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "اطلاعات لوڈ ہو رہی ہیں",
   "Loading settlements": "ادائیگیاں لوڈ ہو رہی ہیں",
   "Loading your balances": "آپ کے بیلنس لوڈ ہو رہے ہیں",
-  "Locked once money is recorded.": "رقم درج ہونے کے بعد بند ہو جاتا ہے۔",
   "Make admin": "ایڈمن بنائیں",
   "Make someone else an admin first.": "پہلے کسی اور کو ایڈمن بنائیں۔",
   "Makes the group read-only. History is kept.": "گروپ صرف دیکھنے کے لیے ہو جاتا ہے۔ تاریخچہ محفوظ رہتا ہے۔",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "یہ تصویر نہیں کھل سکی۔ کوئی اور آزمائیں۔",
   "That photo is too large. Choose a smaller one.": "یہ تصویر بہت بڑی ہے۔ چھوٹی تصویر چنیں۔",
   "The amount's currency doesn't match the group currency.": "رقم کی کرنسی گروپ کی کرنسی سے نہیں ملتی۔",
-  "The currency can't be changed after expenses or settlements are recorded.": "خرچے یا ادائیگیاں درج ہونے کے بعد کرنسی نہیں بدلی جا سکتی۔",
   "The payer is not an active member of this group.": "ادا کرنے والا اس گروپ کا فعال رکن نہیں۔",
   "The payer is not part of this split.": "ادا کرنے والا اس تقسیم میں شامل نہیں۔",
   "The receipt couldn't be loaded.": "رسید لوڈ نہیں ہو سکی۔",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} نے گروپ ان آرکائیو کیا",
   "{who} updated the group details": "{who} نے گروپ کی تفصیلات اپ ڈیٹ کیں",
   "≈ {currency} at the {date} market rate.": "≈ {date} کے مارکیٹ ریٹ پر {currency}۔",
+  "Amounts keep their numbers; only the currency changes.": "رقمیں وہی رہیں گی، صرف کرنسی بدلے گی۔",
+  "Change currency to {currency}?": "کرنسی {currency} میں بدلیں؟",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "اس گروپ کی ہر رقم کا عدد وہی رہے گا اور سب کے لیے کرنسی {currency} ہو جائے گی۔ یہ غلط کرنسی میں بنے گروپ کو درست کرنے کے لیے ہے۔",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "کچھ رقمیں اس کرنسی کے اعشاریہ مقامات میں پوری نہیں آتیں، اس لیے گروپ اس کرنسی میں نہیں بدل سکتا۔",
 };
 
 export default dict;

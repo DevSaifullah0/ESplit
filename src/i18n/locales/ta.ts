@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "அறிவிப்புகளை ஏற்றுகிறது",
   "Loading settlements": "தீர்வுகளை ஏற்றுகிறது",
   "Loading your balances": "உங்கள் இருப்புகளை ஏற்றுகிறது",
-  "Locked once money is recorded.": "பணம் பதிவானதும் பூட்டப்படும்.",
   "Make admin": "நிர்வாகி ஆக்கு",
   "Make someone else an admin first.": "முதலில் வேறொருவரை நிர்வாகி ஆக்குங்கள்.",
   "Makes the group read-only. History is kept.": "குழுவைப் படிக்க மட்டுமானதாக்கும். வரலாறு வைக்கப்படும்.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "படத்தைத் திறக்க முடியவில்லை. வேறொன்றை முயலவும்.",
   "That photo is too large. Choose a smaller one.": "படம் மிகப் பெரியது. சிறியதைத் தேர்ந்தெடுக்கவும்.",
   "The amount's currency doesn't match the group currency.": "தொகையின் நாணயம் குழுவின் நாணயத்துடன் பொருந்தவில்லை.",
-  "The currency can't be changed after expenses or settlements are recorded.": "செலவுகள் அல்லது தீர்வுகள் பதிவான பிறகு நாணயத்தை மாற்ற முடியாது.",
   "The payer is not an active member of this group.": "செலுத்தியவர் குழுவின் செயலில் உள்ள உறுப்பினர் அல்ல.",
   "The payer is not part of this split.": "செலுத்தியவர் இந்தப் பிரிவில் இல்லை.",
   "The receipt couldn't be loaded.": "ரசீதை ஏற்ற முடியவில்லை.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} குழுவைக் காப்பகத்திலிருந்து மீட்டெடுத்தார்",
   "{who} updated the group details": "{who} குழு விவரங்களைப் புதுப்பித்தார்",
   "≈ {currency} at the {date} market rate.": "≈ {date} சந்தை விகிதத்தில் {currency}.",
+  "Amounts keep their numbers; only the currency changes.": "தொகைகளின் எண்கள் அப்படியே இருக்கும்; நாணயம் மட்டும் மாறும்.",
+  "Change currency to {currency}?": "நாணயத்தை {currency} ஆக மாற்றவா?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "இந்தக் குழுவின் ஒவ்வொரு தொகையும் அதே எண்ணுடன் அனைவருக்கும் {currency} ஆக மாறும். தவறான நாணயத்தில் உருவாக்கிய குழுவைச் சரிசெய்ய இதைப் பயன்படுத்தவும்.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "சில தொகைகள் இந்த நாணயத்தின் தசம இடங்களுக்குப் பொருந்தவில்லை, எனவே குழுவை இதற்கு மாற்ற முடியாது.",
 };
 
 export default dict;

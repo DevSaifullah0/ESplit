@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Nilo-load ang mga notification",
   "Loading settlements": "Nilo-load ang mga bayaran",
   "Loading your balances": "Nilo-load ang mga balanse mo",
-  "Locked once money is recorded.": "Naka-lock kapag may naitala nang pera.",
   "Make admin": "Gawing admin",
   "Make someone else an admin first.": "Gawin munang admin ang iba.",
   "Makes the group read-only. History is kept.": "Gagawing read-only ang grupo. Mananatili ang history.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Hindi mabuksan ang larawan. Subukan ang iba.",
   "That photo is too large. Choose a smaller one.": "Masyadong malaki ang larawan. Pumili ng mas maliit.",
   "The amount's currency doesn't match the group currency.": "Hindi tugma ang currency ng halaga sa currency ng grupo.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Hindi na mapapalitan ang currency kapag may naitala nang gastos o bayaran.",
   "The payer is not an active member of this group.": "Hindi aktibong miyembro ng grupo ang nagbayad.",
   "The payer is not part of this split.": "Hindi kasama sa hatiang ito ang nagbayad.",
   "The receipt couldn't be loaded.": "Hindi ma-load ang resibo.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "Inalis ni {who} sa archive ang grupo",
   "{who} updated the group details": "In-update ni {who} ang detalye ng grupo",
   "≈ {currency} at the {date} market rate.": "≈ {currency} sa market rate noong {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Nananatili ang numero ng mga halaga; currency lang ang nagbabago.",
+  "Change currency to {currency}?": "Palitan ang currency sa {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Mananatili ang numero ng bawat halaga sa grupong ito at magiging {currency} para sa lahat. Gamitin ito para ayusin ang grupong nagawa sa maling currency.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "May mga halagang hindi tugma sa decimal ng currency na ito, kaya hindi mapapalitan ang grupo rito.",
 };
 
 export default dict;

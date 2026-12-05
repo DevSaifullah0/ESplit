@@ -247,10 +247,30 @@ select tests.login('cccccccc-0000-0000-0000-000000000003');
 select tests.eq((select count(*) from public.groups), 0::bigint, 'removed member loses read access');
 select tests.eq((select count(*) from public.expenses), 0::bigint, 'removed member cannot read expenses');
 
-\echo '--- currency lock and archive'
+\echo '--- currency change and archive'
 select tests.login('bbbbbbbb-0000-0000-0000-000000000002');
-select tests.expect_error($$select public.update_group((select v from tests.ctx where k='g'), 'Trip', null, 'USD')$$, 'CURRENCY_LOCKED', 'currency locked after money recorded');
+create temp table money_before as
+  select (select sum(amount_minor) from public.expenses where group_id=(select v from tests.ctx where k='g')) as e,
+         (select sum(s.share_minor) from public.expense_splits s join public.expenses x on x.id=s.expense_id
+           where x.group_id=(select v from tests.ctx where k='g')) as sp,
+         (select sum(amount_minor) from public.settlements where group_id=(select v from tests.ctx where k='g')) as st;
+create function pg_temp.money_now() returns table (e numeric, sp numeric, st numeric) language sql as $$
+  select (select sum(amount_minor) from public.expenses where group_id=(select v from tests.ctx where k='g')),
+         (select sum(s.share_minor) from public.expense_splits s join public.expenses x on x.id=s.expense_id
+           where x.group_id=(select v from tests.ctx where k='g')),
+         (select sum(amount_minor) from public.settlements where group_id=(select v from tests.ctx where k='g')) $$;
+-- PKR -> USD: same decimals, numbers unchanged, every row relabelled.
+select public.update_group((select v from tests.ctx where k='g'), 'Trip', null, 'USD');
+select tests.eq((select row(e, sp, st)::text from pg_temp.money_now()), (select row(e, sp, st)::text from money_before), 'same-decimals switch keeps amounts');
+select tests.eq((select count(*) from public.expenses where group_id=(select v from tests.ctx where k='g') and currency <> 'USD')
+  + (select count(*) from public.settlements where group_id=(select v from tests.ctx where k='g') and currency <> 'USD'), 0::bigint, 'all rows relabelled');
+-- USD -> JPY would drop cents (e.g. 0.33), so it is refused.
+select tests.expect_error($$select public.update_group((select v from tests.ctx where k='g'), 'Trip', null, 'JPY')$$, 'CURRENCY_LOCKED', 'switch that would lose decimals is refused');
+-- USD -> KWD (3 decimals): stored minor units scale x10, shown numbers stay.
+select public.update_group((select v from tests.ctx where k='g'), 'Trip', null, 'KWD');
+select tests.eq((select row(e, sp, st)::text from pg_temp.money_now()), (select row(e * 10, sp * 10, st * 10)::text from money_before), 'more decimals rescales minor units');
 select public.update_group((select v from tests.ctx where k='g'), 'Trip 2026', null, 'PKR');
+select tests.eq((select row(e, sp, st)::text from pg_temp.money_now()), (select row(e, sp, st)::text from money_before), 'back to PKR restores the original amounts');
 insert into tests.ctx select 'g2', (public.create_group('Flat', null, 'EUR', gen_random_uuid())->>'id')::uuid;
 select public.update_group((select v from tests.ctx where k='g2'), 'Flat', null, 'JPY');
 select tests.eq((select base_currency::text from public.groups where id=(select v from tests.ctx where k='g2')), 'JPY', 'empty group can switch currency');

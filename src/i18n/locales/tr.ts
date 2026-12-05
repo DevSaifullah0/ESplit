@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Bildirimler yükleniyor",
   "Loading settlements": "Ödeşmeler yükleniyor",
   "Loading your balances": "Bakiyeleriniz yükleniyor",
-  "Locked once money is recorded.": "Para kaydedildikten sonra kilitlenir.",
   "Make admin": "Yönetici yap",
   "Make someone else an admin first.": "Önce başka birini yönetici yapın.",
   "Makes the group read-only. History is kept.": "Grubu salt okunur yapar. Geçmiş korunur.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Bu fotoğraf açılamadı. Başka birini deneyin.",
   "That photo is too large. Choose a smaller one.": "Bu fotoğraf çok büyük. Daha küçük birini seçin.",
   "The amount's currency doesn't match the group currency.": "Tutarın para birimi grubun para birimiyle eşleşmiyor.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Harcama veya ödeşme kaydedildikten sonra para birimi değiştirilemez.",
   "The payer is not an active member of this group.": "Ödeyen bu grubun etkin üyesi değil.",
   "The payer is not part of this split.": "Ödeyen bu bölüşüme dahil değil.",
   "The receipt couldn't be loaded.": "Fiş yüklenemedi.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} grubu arşivden çıkardı",
   "{who} updated the group details": "{who} grup bilgilerini güncelledi",
   "≈ {currency} at the {date} market rate.": "≈ {date} piyasa kuruyla {currency}.",
+  "Amounts keep their numbers; only the currency changes.": "Tutarlar aynı kalır, yalnızca para birimi değişir.",
+  "Change currency to {currency}?": "Para birimi {currency} olarak değiştirilsin mi?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Bu gruptaki her tutar aynı sayıyı korur ve herkes için {currency} olur. Yanlış para birimiyle kurulmuş bir grubu düzeltmek için kullanın.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Bazı tutarlar bu para biriminin ondalık basamaklarına uymuyor, bu yüzden grup bu para birimine geçemez.",
 };
 
 export default dict;

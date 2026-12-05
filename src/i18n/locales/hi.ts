@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "सूचनाएँ लोड हो रही हैं",
   "Loading settlements": "भुगतान लोड हो रहे हैं",
   "Loading your balances": "आपके बैलेंस लोड हो रहे हैं",
-  "Locked once money is recorded.": "राशि दर्ज होने के बाद बंद हो जाता है।",
   "Make admin": "एडमिन बनाएँ",
   "Make someone else an admin first.": "पहले किसी और को एडमिन बनाएँ।",
   "Makes the group read-only. History is kept.": "ग्रुप सिर्फ़ देखने के लिए हो जाता है। इतिहास रहता है।",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "यह फ़ोटो नहीं खुल सकी। कोई और आज़माएँ।",
   "That photo is too large. Choose a smaller one.": "यह फ़ोटो बहुत बड़ी है। छोटी फ़ोटो चुनें।",
   "The amount's currency doesn't match the group currency.": "राशि की मुद्रा ग्रुप की मुद्रा से मेल नहीं खाती।",
-  "The currency can't be changed after expenses or settlements are recorded.": "खर्च या भुगतान दर्ज होने के बाद मुद्रा नहीं बदली जा सकती।",
   "The payer is not an active member of this group.": "भुगतान करने वाला इस ग्रुप का सक्रिय सदस्य नहीं है।",
   "The payer is not part of this split.": "भुगतान करने वाला इस बँटवारे में शामिल नहीं है।",
   "The receipt couldn't be loaded.": "रसीद लोड नहीं हो सकी।",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} ने ग्रुप अनआर्काइव किया",
   "{who} updated the group details": "{who} ने ग्रुप की जानकारी अपडेट की",
   "≈ {currency} at the {date} market rate.": "≈ {date} की बाज़ार दर पर {currency}।",
+  "Amounts keep their numbers; only the currency changes.": "रकम की संख्या वही रहेगी, सिर्फ़ मुद्रा बदलेगी।",
+  "Change currency to {currency}?": "मुद्रा {currency} में बदलें?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "इस ग्रुप की हर रकम की संख्या वही रहेगी और सबके लिए {currency} में बदल जाएगी। इसका इस्तेमाल ग़लत मुद्रा में बने ग्रुप को ठीक करने के लिए करें।",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "कुछ रकम इस मुद्रा के दशमलव स्थानों में पूरी नहीं आतीं, इसलिए ग्रुप इसमें नहीं बदल सकता।",
 };
 
 export default dict;

@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Wczytywanie powiadomień",
   "Loading settlements": "Wczytywanie rozliczeń",
   "Loading your balances": "Wczytywanie Twoich sald",
-  "Locked once money is recorded.": "Zablokowane po zapisaniu pieniędzy.",
   "Make admin": "Ustaw jako administratora",
   "Make someone else an admin first.": "Najpierw ustaw kogoś innego jako administratora.",
   "Makes the group read-only. History is kept.": "Grupa staje się tylko do odczytu. Historia zostaje zachowana.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Nie udało się otworzyć tego zdjęcia. Spróbuj innego.",
   "That photo is too large. Choose a smaller one.": "To zdjęcie jest za duże. Wybierz mniejsze.",
   "The amount's currency doesn't match the group currency.": "Waluta kwoty nie zgadza się z walutą grupy.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Nie można zmienić waluty po zapisaniu wydatków lub rozliczeń.",
   "The payer is not an active member of this group.": "Płacący nie jest aktywnym członkiem tej grupy.",
   "The payer is not part of this split.": "Płacący nie należy do tego podziału.",
   "The receipt couldn't be loaded.": "Nie udało się wczytać paragonu.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} przywrócił(a) grupę z archiwum",
   "{who} updated the group details": "{who} zaktualizował(a) szczegóły grupy",
   "≈ {currency} at the {date} market rate.": "≈ {currency} po kursie rynkowym z {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Kwoty zachowują swoje liczby; zmienia się tylko waluta.",
+  "Change currency to {currency}?": "Zmienić walutę na {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Każda kwota w tej grupie zachowuje swoją liczbę i zmienia się na {currency} dla wszystkich. Użyj tego, aby poprawić grupę założoną w złej walucie.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Niektóre kwoty nie mieszczą się w miejscach dziesiętnych tej waluty, więc grupa nie może na nią przejść.",
 };
 
 export default dict;

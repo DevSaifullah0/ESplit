@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Đang tải thông báo",
   "Loading settlements": "Đang tải các lần thanh toán",
   "Loading your balances": "Đang tải số dư của bạn",
-  "Locked once money is recorded.": "Bị khóa khi đã ghi nhận tiền.",
   "Make admin": "Đặt làm quản trị viên",
   "Make someone else an admin first.": "Hãy đặt người khác làm quản trị viên trước.",
   "Makes the group read-only. History is kept.": "Chuyển nhóm sang chế độ chỉ xem. Lịch sử được giữ lại.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Không mở được ảnh. Hãy thử ảnh khác.",
   "That photo is too large. Choose a smaller one.": "Ảnh quá lớn. Hãy chọn ảnh nhỏ hơn.",
   "The amount's currency doesn't match the group currency.": "Tiền tệ của số tiền không khớp với tiền tệ của nhóm.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Không thể đổi tiền tệ sau khi đã ghi chi phí hoặc thanh toán.",
   "The payer is not an active member of this group.": "Người trả không còn là thành viên của nhóm.",
   "The payer is not part of this split.": "Người trả không nằm trong cách chia này.",
   "The receipt couldn't be loaded.": "Không tải được hóa đơn.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} đã bỏ lưu trữ nhóm",
   "{who} updated the group details": "{who} đã cập nhật thông tin nhóm",
   "≈ {currency} at the {date} market rate.": "≈ {currency} theo tỷ giá thị trường ngày {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Số tiền giữ nguyên con số; chỉ đổi loại tiền.",
+  "Change currency to {currency}?": "Đổi tiền tệ sang {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Mọi số tiền trong nhóm này giữ nguyên con số và chuyển sang {currency} cho tất cả mọi người. Dùng để sửa nhóm đã tạo nhầm loại tiền.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Một số khoản không khớp với số chữ số thập phân của loại tiền này, nên nhóm không thể đổi sang loại tiền đó.",
 };
 
 export default dict;

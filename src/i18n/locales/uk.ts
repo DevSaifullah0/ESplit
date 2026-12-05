@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Завантаження сповіщень",
   "Loading settlements": "Завантаження розрахунків",
   "Loading your balances": "Завантаження ваших балансів",
-  "Locked once money is recorded.": "Блокується після запису грошей.",
   "Make admin": "Зробити адміністратором",
   "Make someone else an admin first.": "Спочатку зробіть адміністратором когось іншого.",
   "Makes the group read-only. History is kept.": "Група стане доступною лише для читання. Історія збережеться.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Не вдалося відкрити фото. Спробуйте інше.",
   "That photo is too large. Choose a smaller one.": "Фото завелике. Виберіть менше.",
   "The amount's currency doesn't match the group currency.": "Валюта суми не збігається з валютою групи.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Валюту не можна змінити після запису витрат або розрахунків.",
   "The payer is not an active member of this group.": "Платник не є активним учасником групи.",
   "The payer is not part of this split.": "Платник не бере участі в цьому поділі.",
   "The receipt couldn't be loaded.": "Не вдалося завантажити чек.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} повернув(ла) групу з архіву",
   "{who} updated the group details": "{who} оновив(ла) дані групи",
   "≈ {currency} at the {date} market rate.": "≈ {currency} за ринковим курсом на {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Суми збережуть свої числа, зміниться лише валюта.",
+  "Change currency to {currency}?": "Змінити валюту на {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Кожна сума в цій групі збереже своє число й для всіх перейде в {currency}. Використовуйте це, щоб виправити групу, створену в неправильній валюті.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Деякі суми не вкладаються в десяткові знаки цієї валюти, тому групу не можна перевести на неї.",
 };
 
 export default dict;

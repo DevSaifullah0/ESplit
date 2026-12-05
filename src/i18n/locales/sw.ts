@@ -296,7 +296,6 @@ const dict: Dict = {
   "Loading notifications": "Inapakia arifa",
   "Loading settlements": "Inapakia malipo",
   "Loading your balances": "Inapakia salio lako",
-  "Locked once money is recorded.": "Hufungwa pesa zikisharekodiwa.",
   "Make admin": "Mfanye msimamizi",
   "Make someone else an admin first.": "Mfanye mtu mwingine msimamizi kwanza.",
   "Makes the group read-only. History is kept.": "Hufanya kikundi kuwa cha kusoma tu. Historia inahifadhiwa.",
@@ -540,7 +539,6 @@ const dict: Dict = {
   "That photo couldn't be opened. Try another one.": "Picha haikuweza kufunguliwa. Jaribu nyingine.",
   "That photo is too large. Choose a smaller one.": "Picha ni kubwa mno. Chagua ndogo zaidi.",
   "The amount's currency doesn't match the group currency.": "Sarafu ya kiasi hailingani na sarafu ya kikundi.",
-  "The currency can't be changed after expenses or settlements are recorded.": "Sarafu haiwezi kubadilishwa baada ya gharama au malipo kurekodiwa.",
   "The payer is not an active member of this group.": "Mlipaji si mwanachama hai wa kikundi.",
   "The payer is not part of this split.": "Mlipaji hayumo kwenye mgawanyo huu.",
   "The receipt couldn't be loaded.": "Risiti haikuweza kupakiwa.",
@@ -734,6 +732,10 @@ const dict: Dict = {
   "{who} unarchived the group": "{who} alitoa kikundi kwenye kumbukumbu",
   "{who} updated the group details": "{who} alisasisha maelezo ya kikundi",
   "≈ {currency} at the {date} market rate.": "≈ {currency} kwa kiwango cha soko cha {date}.",
+  "Amounts keep their numbers; only the currency changes.": "Kiasi kinabaki na namba zake; sarafu pekee ndiyo inabadilika.",
+  "Change currency to {currency}?": "Badilisha sarafu kuwa {currency}?",
+  "Every amount in this group keeps its number and switches to {currency}, for everyone. Use this to fix a group set up in the wrong currency.": "Kila kiasi kwenye kikundi hiki kinabaki na namba yake na kubadilika kuwa {currency} kwa kila mtu. Tumia hili kurekebisha kikundi kilichoundwa kwa sarafu isiyo sahihi.",
+  "Some amounts don't fit this currency's decimal places, so the group can't switch to it.": "Baadhi ya viwango haviendani na desimali za sarafu hii, kwa hivyo kikundi hakiwezi kubadilika kuwa sarafu hiyo.",
 };
 
 export default dict;
