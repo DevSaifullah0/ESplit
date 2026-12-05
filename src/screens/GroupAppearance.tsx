@@ -13,6 +13,7 @@ import { pickPhoto } from '../ui/pickPhoto';
 import { Button } from '../ui/components';
 import { useToast } from '../ui/Toast';
 import { fonts, radius, space, type, useColors } from '../theme';
+import { t } from '../i18n';
 
 export function GroupAppearance({ group, editable }: { group: Group; editable: boolean }) {
   const c = useColors();
@@ -69,7 +70,7 @@ export function GroupAppearance({ group, editable }: { group: Group; editable: b
       if (old) {
         removeGroupPhoto(old);
       }
-      toast('Group photo updated');
+      toast(t('Group photo updated'));
     } catch (e) {
       setError(toAppError(e).userMessage);
     } finally {
@@ -87,7 +88,7 @@ export function GroupAppearance({ group, editable }: { group: Group; editable: b
     save({ color, emoji: cur.emoji ?? null, photo_path: null })
       .then(() => {
         removeGroupPhoto(old);
-        toast('Group photo removed');
+        toast(t('Group photo removed'));
       })
       .catch(e => setError(toAppError(e).userMessage))
       .finally(() => setBusy(null));
@@ -105,9 +106,9 @@ export function GroupAppearance({ group, editable }: { group: Group; editable: b
           ) : null}
         </View>
         <View style={styles.topText}>
-          <Text style={[type.headline, { color: c.textPrimary }]}>Group look</Text>
+          <Text style={[type.headline, { color: c.textPrimary }]}>{t('Group look')}</Text>
           <Text style={[type.footnote, { color: c.textSecondary }]}>
-            {editable ? 'Shown on Home, in your groups and to every member.' : 'Only group admins can change this.'}
+            {editable ? t('Shown on Home, in your groups and to every member.') : t('Only group admins can change this.')}
           </Text>
         </View>
       </View>
@@ -116,16 +117,16 @@ export function GroupAppearance({ group, editable }: { group: Group; editable: b
         <>
           <View style={styles.buttons}>
             <View style={styles.flex}>
-              <Button label={cur.photo_path ? 'Change photo' : 'Add photo'} icon="plus" kind="secondary" onPress={choosePhoto} disabled={!!busy} />
+              <Button label={cur.photo_path ? t('Change photo') : t('Add photo')} icon="plus" kind="secondary" onPress={choosePhoto} disabled={!!busy} />
             </View>
             {cur.photo_path ? (
               <View style={styles.flex}>
-                <Button label="Remove photo" kind="secondary" onPress={removePhoto} disabled={!!busy} />
+                <Button label={t('Remove photo')} kind="secondary" onPress={removePhoto} disabled={!!busy} />
               </View>
             ) : null}
           </View>
 
-          <Text style={[type.label, { color: c.textSecondary }]}>Colour</Text>
+          <Text style={[type.label, { color: c.textSecondary }]}>{t('Colour')}</Text>
           <View style={styles.wrap} accessibilityRole="radiogroup">
             {GROUP_COLORS.map(col => {
               const on = col.key === color;
@@ -135,7 +136,7 @@ export function GroupAppearance({ group, editable }: { group: Group; editable: b
                   onPress={() => !on && choose({ color: col.key })}
                   disabled={!!busy}
                   accessibilityRole="radio"
-                  accessibilityLabel={col.label}
+                  accessibilityLabel={t(col.label)}
                   accessibilityState={{ selected: on, disabled: !!busy }}
                   hitSlop={4}
                   style={[styles.swatch, { borderColor: on ? c.textPrimary : 'transparent' }]}>
@@ -158,13 +159,13 @@ export function GroupAppearance({ group, editable }: { group: Group; editable: b
             })}
           </View>
 
-          <Text style={[type.label, { color: c.textSecondary }]}>{cur.photo_path ? 'Emoji (shown when there is no photo)' : 'Emoji'}</Text>
+          <Text style={[type.label, { color: c.textSecondary }]}>{cur.photo_path ? t('Emoji (shown when there is no photo)') : t('Emoji')}</Text>
           <View style={styles.wrap} accessibilityRole="radiogroup">
             <Pressable
               onPress={() => cur.emoji && choose({ emoji: null })}
               disabled={!!busy}
               accessibilityRole="radio"
-              accessibilityLabel="No emoji, use the first letter"
+              accessibilityLabel={t('No emoji, use the first letter')}
               accessibilityState={{ selected: !cur.emoji, disabled: !!busy }}
               style={[styles.emoji, { backgroundColor: c.surfaceMuted, borderColor: !cur.emoji ? c.link : 'transparent' }]}>
               <Text style={[type.headline, { color: c.textPrimary, fontFamily: fonts.bold }]}>{group.name.trim()[0]?.toUpperCase() ?? 'A'}</Text>

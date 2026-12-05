@@ -13,6 +13,7 @@ import { Enter } from '../ui/Motion';
 import { SyncBanner } from '../ui/SyncBanner';
 import { useColors } from '../theme';
 import { formatDay } from './groupData';
+import { t } from '../i18n';
 
 function money(meta: Record<string, unknown>): string {
   const a = meta.amount_minor;
@@ -24,25 +25,26 @@ function money(meta: Record<string, unknown>): string {
 export function describeEvent(e: ActivityEvent, nameOf: (id: string) => string): string {
   const who = nameOf(e.actor_user_id);
   const m = e.metadata ?? {};
-  const title = typeof m.title === 'string' ? `"${m.title}"` : 'an expense';
+  const title = typeof m.title === 'string' ? `"${m.title}"` : t('an expense');
   switch (`${e.entity_type}:${e.action}`) {
-    case 'group:created': return `${who} created the group`;
-    case 'group:updated': return `${who} updated the group details`;
-    case 'group:archived': return `${who} archived the group`;
-    case 'invite:created': return `${who} created an invite code`;
-    case 'invite:revoked': return `${who} revoked an invite code`;
-    case 'member:joined': return `${who} joined`;
-    case 'member:left': return `${who} left`;
-    case 'member:added': return `${who} added ${nameOf(e.entity_id)}`;
-    case 'member:removed': return `${who} removed ${nameOf(e.entity_id)}`;
-    case 'member:role_changed': return `${who} made ${nameOf(e.entity_id)} ${m.role === 'admin' ? 'an admin' : 'a member'}`;
-    case 'expense:created': return `${who} added ${title}${money(m)}`;
-    case 'expense:updated': return `${who} edited ${title}`;
-    case 'expense:voided': return `${who} deleted ${title}${money(m)}`;
+    case 'group:created': return t('{who} created the group', { who });
+    case 'group:updated': return t('{who} updated the group details', { who });
+    case 'group:archived': return t('{who} archived the group', { who });
+    case 'group:unarchived': return t('{who} unarchived the group', { who });
+    case 'invite:created': return t('{who} created an invite code', { who });
+    case 'invite:revoked': return t('{who} revoked an invite code', { who });
+    case 'member:joined': return t('{who} joined', { who });
+    case 'member:left': return t('{who} left', { who });
+    case 'member:added': return t('{who} added {name}', { who, name: nameOf(e.entity_id) });
+    case 'member:removed': return t('{who} removed {name}', { who, name: nameOf(e.entity_id) });
+    case 'member:role_changed': return m.role === 'admin' ? t('{who} made {name} an admin', { who, name: nameOf(e.entity_id) }) : t('{who} made {name} a member', { who, name: nameOf(e.entity_id) });
+    case 'expense:created': return t('{who} added {title}', { who, title }) + money(m);
+    case 'expense:updated': return t('{who} edited {title}', { who, title });
+    case 'expense:voided': return t('{who} deleted {title}', { who, title }) + money(m);
     case 'settlement:recorded':
-      return `${who} recorded that ${nameOf(String(m.from))} paid ${nameOf(String(m.to))}${money(m)}`;
-    case 'settlement:reversed': return `${who} reversed a payment${money(m)}`;
-    default: return `${who} made a change`;
+      return t('{who} recorded that {from} paid {to}', { who, from: nameOf(String(m.from)), to: nameOf(String(m.to)) }) + money(m);
+    case 'settlement:reversed': return t('{who} reversed a payment', { who }) + money(m);
+    default: return t('{who} made a change', { who });
   }
 }
 
@@ -65,12 +67,12 @@ export function ActivityScreen() {
   );
 
   if (loading && !data) {
-    return <Loading label="Loading activity" />;
+    return <Loading label={t('Loading activity')} />;
   }
   if (!data) {
-    return <ErrorState message={error?.userMessage ?? 'Activity could not be loaded.'} onRetry={refresh} secondaryLabel="Go back" onSecondary={() => nav.goBack()} />;
+    return <ErrorState message={error?.userMessage ?? t('Activity could not be loaded.')} onRetry={refresh} secondaryLabel={t('Go back')} onSecondary={() => nav.goBack()} />;
   }
-  const nameOf = (id: string) => (id === userId ? 'You' : data.names[id] ?? olderNames[id] ?? 'A former member');
+  const nameOf = (id: string) => (id === userId ? t('You') : data.names[id] ?? olderNames[id] ?? t('A former member'));
 
   return (
     <Screen
@@ -78,16 +80,16 @@ export function ActivityScreen() {
       onScroll={pager.onScroll}
       scrollEventThrottle={200}>
       <SyncBanner />
-      {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
+      {error ? <Banner icon="offline" text={`${error.userMessage} ${t('Showing saved data.')}`} /> : null}
       {pager.items.length === 0 ? (
-        <EmptyState icon="clock" title="Nothing here yet" body="Changes in your groups show up here." />
+        <EmptyState icon="clock" title={t('Nothing here yet')} body={t('Changes in your groups show up here.')} />
       ) : (
-        <Section title="Recent">
+        <Section title={t('Recent')}>
           {pager.items.map((e, i) => (
             <Enter key={e.id} index={i < 30 ? i : 0}>
               <Row
                 title={describeEvent(e, nameOf)}
-                subtitle={`${e.group?.name ?? 'Group'} · ${formatDay(e.created_at)}`}
+                subtitle={`${e.group?.name ?? t('Group')} · ${formatDay(e.created_at)}`}
                 left={<Avatar userId={e.actor_user_id} name={nameOf(e.actor_user_id)} size={32} />}
                 onPress={() =>
                   e.entity_type === 'expense'
@@ -99,7 +101,7 @@ export function ActivityScreen() {
           ))}
         </Section>
       )}
-      <LoadMore {...pager} label="activity" />
+      <LoadMore {...pager} label={t('activity')} />
     </Screen>
   );
 }

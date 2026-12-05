@@ -12,6 +12,9 @@ export const brand = {
 
 export type Colors = {
   background: string;
+  /** Screen backdrop gradient, top to bottom. Light: cream into mint; dark: solid. */
+  backdropTop: string;
+  backdropBottom: string;
   surface: string;
   surfaceElevated: string;
   /** Pressed rows, segmented-control track, skeletons. */
@@ -52,7 +55,10 @@ export type Colors = {
 };
 
 export const light: Colors = {
-  background: '#F5F7F4',
+  // Matches the backdrop's top so headers and sheets meet it seamlessly.
+  background: '#FCF7EA',
+  backdropTop: '#FCF7EA',
+  backdropBottom: '#EDF7F0',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
   surfaceMuted: '#EAF0EC',
@@ -65,7 +71,8 @@ export const light: Colors = {
   link: '#103D32',
   textPrimary: '#17251F',
   // Spec #718078 measured 3.85:1 on background; darkened to clear WCAG AA.
-  textSecondary: '#66736C',
+  // Darkened again to keep 4.5:1 on the mint end of the backdrop.
+  textSecondary: '#5E6B64',
   border: '#E2EAE4',
   success: '#16865B',
   danger: '#C94343',
@@ -90,6 +97,8 @@ export const light: Colors = {
 
 export const dark: Colors = {
   background: '#071C17',
+  backdropTop: '#071C17',
+  backdropBottom: '#071C17',
   surface: '#103029',
   surfaceElevated: '#164237',
   surfaceMuted: '#1A4639',

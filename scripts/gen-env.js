@@ -32,6 +32,8 @@ fs.writeFileSync(
     `  SUPABASE_URL: ${pick('SUPABASE_URL')},\n` +
     `  SUPABASE_ANON_KEY: ${pick('SUPABASE_ANON_KEY')},\n` +
     `  APP_ENV: ${pick('APP_ENV')},\n` +
+    `  GOOGLE_WEB_CLIENT_ID: ${pick('GOOGLE_WEB_CLIENT_ID')},\n` +
+    `  GOOGLE_IOS_CLIENT_ID: ${pick('GOOGLE_IOS_CLIENT_ID')},\n` +
     `};\n`,
 );
 if (!values.SUPABASE_URL || !values.SUPABASE_ANON_KEY) {

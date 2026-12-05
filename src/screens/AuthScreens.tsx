@@ -6,12 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ScreenProps } from '../navigation/types';
 import { emailProblem, MIN_PASSWORD, MAX_NAME, signUpProblems } from '../domain/validation';
 import { AuthFailureError, useAuth } from '../state/auth';
-import { AgreeTerms, AuthEntry, AuthScaffold, CodeInput, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
+import { googleAvailable } from '../state/google';
+import { AgreeTerms, AuthEntry, AuthScaffold, CodeInput, GoogleButton, InlineAction, PasswordChecks, SwitchLink } from '../ui/AuthKit';
 import { Banner, Button, TextField } from '../ui/components';
 import { easeOut, Reveal, useReducedMotion } from '../ui/Motion';
 import { LogoMark } from '../ui/Logo';
 import { useToast } from '../ui/Toast';
 import { brand, fonts, radius, space, type, useColors } from '../theme';
+import { richParts, t } from '../i18n';
 
 const RESEND_SECONDS = 60;
 
@@ -33,7 +35,7 @@ function useSubmit() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+      setError(e instanceof Error ? e.message : t('Something went wrong. Please try again.'));
       onFailure?.(e);
     } finally {
       inFlight.current = false;
@@ -58,7 +60,7 @@ function useCooldown() {
 
 function ExpiredNotice() {
   const { sessionExpired } = useAuth();
-  return sessionExpired ? <Banner icon="alert" text="Your session has expired. Please sign in again." /> : null;
+  return sessionExpired ? <Banner icon="alert" text={t('Your session has expired. Please sign in again.')} /> : null;
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -70,6 +72,34 @@ export function useLightStatusBar() {
       const entry = StatusBar.pushStackEntry({ barStyle: 'light-content', animated: true });
       return () => StatusBar.popStackEntry(entry);
     }, []),
+  );
+}
+
+/** Shown only in builds with Google sign-in set up. New accounts accept the terms by continuing. */
+function ContinueWithGoogle({ onOpenLegal }: { onOpenLegal: (doc: 'terms' | 'privacy') => void }) {
+  const c = useColors();
+  const { signInWithGoogle } = useAuth();
+  const { busy, error, run } = useSubmit();
+  if (!googleAvailable()) {
+    return null;
+  }
+  const link = { color: c.link, fontFamily: fonts.semibold };
+  return (
+    <>
+      {error ? <Banner icon="alert" tone="error" text={error} /> : null}
+      <GoogleButton busy={busy} onPress={() => run(async () => void (await signInWithGoogle()))} />
+      <Text style={[type.footnote, styles.googleTerms, { color: c.textSecondary }]}>
+        {richParts(t('By continuing with Google you agree to the [Terms] and [Privacy Policy].')).map((p, i) =>
+          typeof p === 'string' ? (
+            p
+          ) : (
+            <Text key={i} style={link} accessibilityRole="link" onPress={() => onOpenLegal(p.link === 0 ? 'terms' : 'privacy')}>
+              {p.text}
+            </Text>
+          ),
+        )}
+      </Text>
+    </>
   );
 }
 
@@ -108,11 +138,11 @@ export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
             <Text style={[type.display, styles.welcomeName, { color: brand.softWhite }]} accessibilityRole="header">
               ESplit
             </Text>
-            <Text style={[type.headline, { color: brand.champagne, fontFamily: fonts.medium }]}>Split Smart. Live Better.</Text>
+            <Text style={[type.headline, { color: brand.champagne, fontFamily: fonts.medium }]}>{t('Split Smart. Live Better.')}</Text>
           </Reveal>
           <Reveal order={2}>
             <Text style={[type.body, { color: '#C9D6CF' }]}>
-              Split costs with friends and see who owes whom, even offline.
+              {t('Split costs with friends and see who owes whom, even offline.')}
             </Text>
           </Reveal>
         </View>
@@ -120,8 +150,9 @@ export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
       <Animated.View style={{ opacity: sheet, transform: [{ translateY: lift }] }}>
         <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: c.background }]}>
           <ExpiredNotice />
-          <Button label="Create account" onPress={() => navigation.navigate('SignUp')} />
-          <Button label="I already have an account" kind="plain" onPress={() => navigation.navigate('SignIn')} />
+          <Button label={t('Create account')} onPress={() => navigation.navigate('SignUp')} />
+          <ContinueWithGoogle onOpenLegal={doc => navigation.navigate('Legal', { doc })} />
+          <Button label={t('I already have an account')} kind="plain" onPress={() => navigation.navigate('SignIn')} />
         </SafeAreaView>
       </Animated.View>
     </View>
@@ -137,7 +168,7 @@ export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
   const [attempted, setAttempted] = useState(false);
   const { busy, error, run } = useSubmit();
   const emailError = emailProblem(email);
-  const passwordError = password ? null : 'Enter your password.';
+  const passwordError = password ? null : t('Enter your password.');
   const submit = () => {
     setAttempted(true);
     setEmailTouched(true);
@@ -156,17 +187,17 @@ export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
   return (
     <AuthEntry
       mode="signIn"
-      title="Welcome back"
-      subtitle="Sign in to see your groups and balances."
+      title={t('Welcome back')}
+      subtitle={t('Sign in to see your groups and balances.')}
       onBack={navigation.canGoBack() ? navigation.goBack : undefined}
       onSwitch={() => navigation.replace('SignUp')}
       notice={<ExpiredNotice />}
       error={error}>
       <TextField
         key="email"
-        label="Email"
+        label={t('Email')}
         icon="mail"
-        placeholder="you@example.com"
+        placeholder={t('you@example.com')}
         value={email}
         onChangeText={setEmail}
         onBlur={() => setEmailTouched(true)}
@@ -180,7 +211,7 @@ export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
       />
       <View key="password">
         <TextField
-          label="Password"
+          label={t('Password')}
           icon="lock"
           value={password}
           onChangeText={setPassword}
@@ -192,9 +223,9 @@ export function SignInScreen({ navigation }: ScreenProps<'SignIn'>) {
           onSubmitEditing={submit}
           error={attempted ? passwordError : null}
         />
-        <InlineAction label="Forgot password?" onPress={() => navigation.navigate('Forgot')} />
+        <InlineAction label={t('Forgot password?')} onPress={() => navigation.navigate('Forgot')} />
       </View>
-      <Button key="submit" label="Sign in" busy={busy} onPress={submit} />
+      <Button key="submit" label={t('Sign in')} busy={busy} onPress={submit} />
     </AuthEntry>
   );
 }
@@ -228,30 +259,30 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
   return (
     <AuthEntry
       mode="signUp"
-      title="Create your account"
-      subtitle="Split shared costs with friends, exact to the last cent."
+      title={t('Create your account')}
+      subtitle={t('Split shared costs with friends, exact to the last cent.')}
       onBack={navigation.canGoBack() ? navigation.goBack : undefined}
       onSwitch={() => navigation.replace('SignIn')}
       error={error}>
       <TextField
         key="name"
-        label="Your name"
+        label={t('Your name')}
         icon="person"
-        placeholder="How friends know you"
+        placeholder={t('How friends know you')}
         value={name}
         onChangeText={setName}
         onBlur={touch('name')}
         autoComplete="name"
         textContentType="name"
         maxLength={MAX_NAME}
-        helper="Shown to people in your groups."
+        helper={t('Shown to people in your groups.')}
         error={show('name')}
       />
       <TextField
         key="email"
-        label="Email"
+        label={t('Email')}
         icon="mail"
-        placeholder="you@example.com"
+        placeholder={t('you@example.com')}
         value={email}
         onChangeText={setEmail}
         onBlur={touch('email')}
@@ -264,7 +295,7 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
       />
       <TextField
         key="password"
-        label="Password"
+        label={t('Password')}
         icon="lock"
         value={password}
         onChangeText={setPassword}
@@ -277,7 +308,7 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
       />
       <TextField
         key="confirm"
-        label="Confirm password"
+        label={t('Confirm password')}
         icon="lock"
         value={confirm}
         onChangeText={setConfirm}
@@ -292,18 +323,18 @@ export function SignUpScreen({ navigation }: ScreenProps<'SignUp'>) {
       <PasswordChecks
         key="rules"
         rules={[
-          { label: `At least ${MIN_PASSWORD} characters`, met: password.trim().length > 0 && password.length >= MIN_PASSWORD },
-          { label: 'Passwords match', met: confirm.length > 0 && confirm === password },
+          { label: t('At least {count} characters', { count: MIN_PASSWORD }), met: password.trim().length > 0 && password.length >= MIN_PASSWORD },
+          { label: t('Passwords match'), met: confirm.length > 0 && confirm === password },
         ]}
       />
       <AgreeTerms
         key="terms"
         agreed={agreed}
         onChange={setAgreed}
-        error={attempted && !agreed ? 'Agree to the terms to create an account.' : null}
+        error={attempted && !agreed ? t('Agree to the terms to create an account.') : null}
         onOpen={doc => navigation.navigate('Legal', { doc })}
       />
-      <Button key="submit" label="Create account" busy={busy} onPress={submit} />
+      <Button key="submit" label={t('Create account')} busy={busy} onPress={submit} />
     </AuthEntry>
   );
 }
@@ -331,12 +362,13 @@ export function VerifyScreen({ navigation, route }: ScreenProps<'Verify'>) {
   };
   return (
     <AuthScaffold
-      title="Check your email"
+      title={t('Check your email')}
       badge="mail"
       subtitle={
         <>
-          Enter the 6-digit code we sent to{' '}
-          <Text style={{ fontFamily: fonts.semibold }}>{email}</Text>. Check your spam folder if it hasn't arrived.
+          {richParts(t("Enter the 6-digit code we sent to [{email}]. Check your spam folder if it hasn't arrived.", { email })).map((p, i) =>
+            typeof p === 'string' ? p : <Text key={i} style={{ fontFamily: fonts.semibold }}>{p.text}</Text>,
+          )}
         </>
       }
       onBack={navigation.canGoBack() ? navigation.goBack : undefined}
@@ -344,8 +376,8 @@ export function VerifyScreen({ navigation, route }: ScreenProps<'Verify'>) {
       notice={notice && !error ? <Banner icon="check" text={notice} /> : null}
       footer={
         <SwitchLink
-          lead="Didn't get it?"
-          action={cooldown.left > 0 ? `Send a new code in ${mmss(cooldown.left)}` : 'Send a new code'}
+          lead={t("Didn't get it?")}
+          action={cooldown.left > 0 ? t('Send a new code in {time}', { time: mmss(cooldown.left) }) : t('Send a new code')}
           onPress={() => {
             if (cooldown.left > 0 || busy) {
               return;
@@ -353,21 +385,21 @@ export function VerifyScreen({ navigation, route }: ScreenProps<'Verify'>) {
             run(async () => {
               await resendSignup(email);
               cooldown.start();
-              setNotice(`A new code is on its way to ${email}.`);
+              setNotice(t('A new code is on its way to {email}.', { email }));
             });
           }}
         />
       }>
       <CodeInput
         key="code"
-        label="Verification code"
+        label={t('Verification code')}
         value={code}
         onChange={setCode}
         onComplete={verify}
         failures={failures}
         invalid={!!error && code === failedCode}
       />
-      <Button key="submit" label="Verify" disabled={code.length !== 6} busy={busy} onPress={() => verify()} />
+      <Button key="submit" label={t('Verify')} disabled={code.length !== 6} busy={busy} onPress={() => verify()} />
     </AuthScaffold>
   );
 }
@@ -416,17 +448,17 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
     return (
       <AuthScaffold
         key="email"
-        title="Reset your password"
+        title={t('Reset your password')}
         badge="lock"
-        subtitle="Enter your account email and we'll send you a 6-digit reset code."
+        subtitle={t("Enter your account email and we'll send you a 6-digit reset code.")}
         onBack={back}
         error={error}
-        footer={<SwitchLink lead="Remembered it?" action="Back to sign in" onPress={() => navigation.goBack()} />}>
+        footer={<SwitchLink lead={t('Remembered it?')} action={t('Back to sign in')} onPress={() => navigation.goBack()} />}>
         <TextField
           key="email"
-          label="Email"
+          label={t('Email')}
           icon="mail"
-          placeholder="you@example.com"
+          placeholder={t('you@example.com')}
           value={email}
           onChangeText={setEmail}
           onBlur={() => setEmailTouched(true)}
@@ -440,7 +472,7 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         />
         <Button
           key="submit"
-          label={cooldown.left > 0 ? `Send again in ${mmss(cooldown.left)}` : 'Send reset code'}
+          label={cooldown.left > 0 ? t('Send again in {time}', { time: mmss(cooldown.left) }) : t('Send reset code')}
           disabled={!!emailError || cooldown.left > 0}
           busy={busy}
           onPress={send}
@@ -468,13 +500,14 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
     return (
       <AuthScaffold
         key="code"
-        title="Enter your code"
+        title={t('Enter your code')}
         badge="mail"
         // Deliberately doesn't say whether the account exists.
         subtitle={
           <>
-            If an account exists for <Text style={{ fontFamily: fonts.semibold }}>{email.trim()}</Text>, a 6-digit code is on
-            its way.
+            {richParts(t('If an account exists for [{email}], a 6-digit code is on its way.', { email: email.trim() })).map((p, i) =>
+              typeof p === 'string' ? p : <Text key={i} style={{ fontFamily: fonts.semibold }}>{p.text}</Text>,
+            )}
           </>
         }
         onBack={() => {
@@ -485,7 +518,7 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         error={error}>
         <CodeInput
           key="code"
-          label="Reset code"
+          label={t('Reset code')}
           value={code}
           onChange={setCode}
           onComplete={verify}
@@ -494,11 +527,11 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         />
         <SwitchLink
           key="resend"
-          lead="Didn't get it?"
-          action={cooldown.left > 0 ? `Send a new code in ${mmss(cooldown.left)}` : 'Send a new code'}
+          lead={t("Didn't get it?")}
+          action={cooldown.left > 0 ? t('Send a new code in {time}', { time: mmss(cooldown.left) }) : t('Send a new code')}
           onPress={() => !busy && send()}
         />
-        <Button key="submit" label="Continue" disabled={code.length !== 6} busy={busy} onPress={() => verify()} />
+        <Button key="submit" label={t('Continue')} disabled={code.length !== 6} busy={busy} onPress={() => verify()} />
       </AuthScaffold>
     );
   }
@@ -518,15 +551,15 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         recoveryOpen.current = true;
         throw e;
       }
-      toast('Password updated');
+      toast(t('Password updated'));
     });
   };
   return (
     <AuthScaffold
       key="password"
-      title="Set a new password"
+      title={t('Set a new password')}
       badge="lock"
-      subtitle="Choose a new password for your account. You'll stay signed in on this phone."
+      subtitle={t("Choose a new password for your account. You'll stay signed in on this phone.")}
       onBack={() => {
         // The code already signed this phone in; leaving means ending that session.
         recoveryOpen.current = false;
@@ -541,7 +574,7 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
       error={error}>
       <TextField
         key="password"
-        label="New password"
+        label={t('New password')}
         icon="lock"
         value={password}
         onChangeText={setPassword}
@@ -549,11 +582,11 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         autoCapitalize="none"
         autoComplete="new-password"
         textContentType="newPassword"
-        error={password && !longEnough ? `Use at least ${MIN_PASSWORD} characters.` : null}
+        error={password && !longEnough ? t('Use at least {count} characters.', { count: MIN_PASSWORD }) : null}
       />
       <TextField
         key="confirm"
-        label="Confirm new password"
+        label={t('Confirm new password')}
         icon="lock"
         value={confirm}
         onChangeText={setConfirm}
@@ -563,16 +596,16 @@ export function ForgotScreen({ navigation }: ScreenProps<'Forgot'>) {
         autoComplete="new-password"
         textContentType="newPassword"
         onSubmitEditing={save}
-        error={confirmTouched && confirm && !matches ? "Passwords don't match." : null}
+        error={confirmTouched && confirm && !matches ? t("Passwords don't match.") : null}
       />
       <PasswordChecks
         key="rules"
         rules={[
-          { label: `At least ${MIN_PASSWORD} characters`, met: longEnough },
-          { label: 'Both passwords match', met: longEnough && matches },
+          { label: t('At least {count} characters', { count: MIN_PASSWORD }), met: longEnough },
+          { label: t('Both passwords match'), met: longEnough && matches },
         ]}
       />
-      <Button key="submit" label="Set new password" disabled={!longEnough || !matches} busy={busy} onPress={save} />
+      <Button key="submit" label={t('Set new password')} disabled={!longEnough || !matches} busy={busy} onPress={save} />
     </AuthScaffold>
   );
 }
@@ -582,6 +615,7 @@ const styles = StyleSheet.create({
   welcome: { flex: 1, justifyContent: 'flex-end', padding: space['2xl'], paddingBottom: space['4xl'], gap: space['2xl'] },
   welcomeCopy: { gap: space.xs },
   welcomeName: { fontSize: 44, lineHeight: 50, letterSpacing: -1.4 },
+  googleTerms: { textAlign: 'center' },
   sheet: {
     borderTopLeftRadius: radius['2xl'],
     borderTopRightRadius: radius['2xl'],

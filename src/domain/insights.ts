@@ -3,6 +3,7 @@
 // are brought into the viewer's currency by a converter passed in (display
 // only; nothing here changes what was recorded).
 import { toMinor } from './money';
+import { monthShort } from '../i18n/t';
 
 export type InsightInput = {
   id?: string;
@@ -13,6 +14,8 @@ export type InsightInput = {
   currency: string;
   expense_date: string; // YYYY-MM-DD
   splits: { user_id: string; share_minor: number | string }[];
+  /** Null or missing counts as "other". */
+  category?: string | null;
 };
 
 /** Turns minor units of a currency into the viewer's currency, or null if it can't. */
@@ -20,6 +23,7 @@ export type Convert = (minor: bigint, currency: string) => bigint | null;
 
 export type MonthBucket = { key: string; label: string; share: bigint };
 export type GroupBucket = { groupId: string; share: bigint };
+export type CategoryBucket = { category: string; share: bigint };
 export type TopExpense = { id: string; groupId: string; title: string; date: string; share: bigint; amount: bigint; currency: string };
 
 export type Insights = {
@@ -30,6 +34,8 @@ export type Insights = {
   count: number;
   months: MonthBucket[];
   groups: GroupBucket[];
+  /** Your share by category, biggest first. */
+  categories: CategoryBucket[];
   /** Average share per month over the range. */
   monthlyAverage: bigint;
   thisMonth: bigint;
@@ -48,7 +54,6 @@ export type Insights = {
   converted: boolean;
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -71,12 +76,13 @@ export function analyze(rows: InsightInput[], me: string, months: number, conver
   const buckets: MonthBucket[] = [];
   for (let i = months - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    buckets.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: MONTHS[d.getMonth()], share: 0n });
+    buckets.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: monthShort(d.getMonth()), share: 0n });
   }
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const prevKey = `${prev.getFullYear()}-${pad(prev.getMonth() + 1)}`;
   const byKey = new Map(buckets.map(b => [b.key, b]));
   const byGroup = new Map<string, bigint>();
+  const byCategory = new Map<string, bigint>();
   const weekdays = [0n, 0n, 0n, 0n, 0n, 0n, 0n];
   const skipped = new Set<string>();
   const top: TopExpense[] = [];
@@ -119,6 +125,8 @@ export function analyze(rows: InsightInput[], me: string, months: number, conver
       b.share += mine;
     }
     byGroup.set(r.group_id, (byGroup.get(r.group_id) ?? 0n) + mine);
+    const cat = r.category ?? 'other';
+    byCategory.set(cat, (byCategory.get(cat) ?? 0n) + mine);
     const [y, m, d] = r.expense_date.split('-').map(Number);
     weekdays[new Date(y, m - 1, d).getDay()] += mine;
     if (mine > 0n) {
@@ -137,6 +145,10 @@ export function analyze(rows: InsightInput[], me: string, months: number, conver
     .filter(([, v]) => v > 0n)
     .map(([groupId, v]) => ({ groupId, share: v }))
     .sort(byShareDesc);
+  const categories = [...byCategory.entries()]
+    .filter(([, v]) => v > 0n)
+    .map(([category, v]) => ({ category, share: v }))
+    .sort(byShareDesc);
   const thisMonth = buckets[buckets.length - 1]?.share ?? 0n;
   const busiest = weekdays.reduce((best, v, i) => (v > 0n && (best === null || v > weekdays[best]) ? i : best), null as number | null);
   return {
@@ -145,6 +157,7 @@ export function analyze(rows: InsightInput[], me: string, months: number, conver
     count,
     months: buckets,
     groups,
+    categories,
     monthlyAverage: share / BigInt(Math.max(months, 1)),
     thisMonth,
     lastMonth,

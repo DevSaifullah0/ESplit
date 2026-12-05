@@ -52,3 +52,36 @@ export function applySettlement(balances: readonly NetBalance[], t: Transfer): N
       : b,
   );
 }
+
+/** One person you should pay, or who should pay you, in one group and currency. */
+export type MyTransfer = {
+  groupId: string;
+  userId: string;
+  currency: string;
+  amount_minor: bigint;
+  /** 'in': they pay you. 'out': you pay them. */
+  direction: 'in' | 'out';
+};
+
+/**
+ * Your part of each group's suggested transfers (the same ones Settle up
+ * shows), one currency at a time: who pays you, and whom you pay.
+ */
+export function myTransfers(
+  groups: readonly { groupId: string; balances: readonly { user_id: string; currency: string; net_minor: bigint }[] }[],
+  me: string,
+): MyTransfer[] {
+  const out: MyTransfer[] = [];
+  for (const g of groups) {
+    for (const currency of new Set(g.balances.map(b => b.currency))) {
+      for (const t of suggestTransfers(g.balances.filter(b => b.currency === currency))) {
+        if (t.to_user_id === me) {
+          out.push({ groupId: g.groupId, userId: t.from_user_id, currency, amount_minor: t.amount_minor, direction: 'in' });
+        } else if (t.from_user_id === me) {
+          out.push({ groupId: g.groupId, userId: t.to_user_id, currency, amount_minor: t.amount_minor, direction: 'out' });
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => (a.amount_minor === b.amount_minor ? 0 : a.amount_minor > b.amount_minor ? -1 : 1));
+}

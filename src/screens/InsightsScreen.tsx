@@ -1,132 +1,64 @@
-// Where your money went, in your own currency: how this month compares with
-// last month and your average, what you fronted for others, your biggest
-// expenses, the day and group you spend most in. Amounts in other currencies
+// Where your money went, in your own currency: this month against last month,
+// month by month, by group, and your biggest expenses. Amounts in other currencies
 // are converted at the market rate for display ("≈"); records never change.
 // Bars use one hue; every value that matters is also written as text.
 import React, { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fetchGroups, fetchInsightExpenses } from '../data/api';
-import { analyze, Insights, MonthBucket, rangeStart, WEEKDAYS } from '../domain/insights';
-import { formatMoney } from '../domain/money';
+import { fetchGroups, fetchInsightExpenses, fetchOpenBalances } from '../data/api';
+import { analyze, Insights, MonthBucket, rangeStart } from '../domain/insights';
+import { formatMoney, minorToInput, toMinor } from '../domain/money';
+import { categoryOf } from '../domain/categories';
+import { getCurrency } from '../domain/currencies';
+import { myTransfers, MyTransfer } from '../domain/settle';
+import { reminderText } from '../domain/summary';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { toHome, useFx } from '../state/fx';
 import { useResource } from '../state/useResource';
-import { Banner, Card, Chips, EmptyState, ErrorState, GradientCard, Loading, Row, SectionHeader, TabScreen } from '../ui/components';
+import { Avatar, Banner, Card, Chips, EmptyState, ErrorState, GradientCard, Loading, Row, SectionHeader, TabScreen } from '../ui/components';
 import { Icon, IconName } from '../ui/Icon';
 import { Enter } from '../ui/Motion';
 import { fonts, radius, space, tabular, type, useColors } from '../theme';
 import { formatDay } from './groupData';
+import { t, tk } from '../i18n';
 
 type Range = '3' | '6' | '12';
 const RANGES: { value: Range; label: string }[] = [
-  { value: '3', label: '3 months' },
-  { value: '6', label: '6 months' },
-  { value: '12', label: '12 months' },
+  { value: '3', label: tk('3 months') },
+  { value: '6', label: tk('6 months') },
+  { value: '12', label: tk('12 months') },
 ];
 
 const pct = (part: bigint, whole: bigint) => (whole === 0n ? 0 : Number((part * 100n) / whole));
 
-/** This month against last month and against your usual month. */
+/** This month, and how it compares with last month. */
 function MonthHero({ s, currency, approx }: { s: Insights; currency: string; approx: boolean }) {
   const c = useColors();
   const up = s.change !== null && s.change > 0;
-  const vsAvg = s.monthlyAverage === 0n ? null : pct(s.thisMonth, s.monthlyAverage) - 100;
-  const prefix = approx ? '≈ ' : '';
+  const compare =
+    s.change === null || s.lastMonth === 0n
+      ? t('Nothing last month')
+      : s.change === 0
+        ? t('Same as last month')
+        : up
+          ? t('{percent}% more than last month', { percent: Math.abs(s.change) })
+          : t('{percent}% less than last month', { percent: Math.abs(s.change) });
   return (
     <GradientCard>
-      <View
-        accessible
-        accessibilityLabel={`This month your share is ${formatMoney(s.thisMonth, currency)}.${
-          s.change === null ? '' : ` ${Math.abs(s.change)} percent ${up ? 'more' : 'less'} than last month.`
-        }`}>
-        <Text style={[type.label, { color: c.onHeroSecondary }]}>Your share this month</Text>
+      <View accessible accessibilityLabel={`${t('You spent {amount} this month.', { amount: formatMoney(s.thisMonth, currency) })} ${compare}.`}>
+        <Text style={[type.label, { color: c.onHeroSecondary }]}>{t('Spent this month')}</Text>
         <Text style={[styles.heroAmount, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-          {prefix}
+          {approx ? '≈ ' : ''}
           {formatMoney(s.thisMonth, currency)}
         </Text>
-        <View style={styles.heroChips}>
-          {s.change !== null && s.change !== 0 ? (
-            <View style={[styles.heroChip, { backgroundColor: '#FFFFFF1A' }]}>
-              <Icon name={up ? 'arrowUp' : 'arrowDown'} color={up ? c.heroOwe : c.heroOwed} size={14} />
-              <Text style={[type.footnote, { color: c.onHero, fontFamily: fonts.semibold }]}>
-                {Math.abs(s.change)}% vs last month
-              </Text>
-            </View>
-          ) : (
-            <View style={[styles.heroChip, { backgroundColor: '#FFFFFF1A' }]}>
-              <Text style={[type.footnote, { color: c.onHero, fontFamily: fonts.semibold }]}>
-                {s.lastMonth === 0n ? 'Nothing last month' : 'Same as last month'}
-              </Text>
-            </View>
-          )}
+        <View style={[styles.heroChip, { backgroundColor: '#FFFFFF1A' }]}>
+          {s.change ? <Icon name={up ? 'arrowUp' : 'arrowDown'} color={up ? c.heroOwe : c.heroOwed} size={14} /> : null}
+          <Text style={[type.footnote, { color: c.onHero, fontFamily: fonts.semibold }]}>{compare}</Text>
         </View>
-        <View style={[styles.heroSplit, { borderTopColor: '#FFFFFF1F' }]}>
-          <View style={styles.flex}>
-            <Text style={[type.caption, { color: c.onHeroSecondary }]}>Last month</Text>
-            <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-              {formatMoney(s.lastMonth, currency)}
-            </Text>
-          </View>
-          <View style={[styles.heroDivider, { backgroundColor: '#FFFFFF1F' }]} />
-          <View style={styles.flex}>
-            <Text style={[type.caption, { color: c.onHeroSecondary }]}>Monthly average</Text>
-            <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-              {formatMoney(s.monthlyAverage, currency)}
-            </Text>
-          </View>
-        </View>
-        {vsAvg !== null && s.thisMonth > 0n ? (
-          <Text style={[type.footnote, { color: c.onHeroSecondary }]}>
-            {vsAvg === 0 ? 'Right on your usual month.' : vsAvg > 0 ? `${vsAvg}% above your usual month.` : `${-vsAvg}% below your usual month.`}
-          </Text>
-        ) : null}
       </View>
     </GradientCard>
-  );
-}
-
-/** Your share against what you paid up front. */
-function PaidVsShare({ s, currency }: { s: Insights; currency: string }) {
-  const c = useColors();
-  const diff = s.paid - s.share;
-  const total = s.paid > s.share ? s.paid : s.share;
-  const shareW = total === 0n ? 0 : pct(s.share, total);
-  const paidW = total === 0n ? 0 : pct(s.paid, total);
-  return (
-    <Card padded style={styles.cardGap}>
-      <View style={styles.pairRow}>
-        <View style={styles.flex}>
-          <Text style={[type.caption, { color: c.textSecondary }]}>Your share</Text>
-          <Text style={[type.title2, tabular, { color: c.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(s.share, currency)}
-          </Text>
-        </View>
-        <View style={styles.flex}>
-          <Text style={[type.caption, { color: c.textSecondary }]}>You paid</Text>
-          <Text style={[type.title2, tabular, { color: c.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(s.paid, currency)}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.compare} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={[styles.hTrack, { backgroundColor: c.surfaceMuted }]}>
-          <View style={[styles.hBar, { width: `${Math.max(shareW, 2)}%`, backgroundColor: c.chart[1] ?? c.chart[0] }]} />
-        </View>
-        <View style={[styles.hTrack, { backgroundColor: c.surfaceMuted }]}>
-          <View style={[styles.hBar, { width: `${Math.max(paidW, 2)}%`, backgroundColor: c.chart[0] }]} />
-        </View>
-      </View>
-      <Text style={[type.footnote, { color: c.textSecondary }]}>
-        {diff > 0n
-          ? `You fronted ${formatMoney(diff, currency)} for others over ${s.count} ${s.count === 1 ? 'expense' : 'expenses'}.`
-          : diff < 0n
-            ? `Others covered ${formatMoney(-diff, currency)} of your share over ${s.count} ${s.count === 1 ? 'expense' : 'expenses'}.`
-            : `You paid exactly your share over ${s.count} ${s.count === 1 ? 'expense' : 'expenses'}.`}
-      </Text>
-    </Card>
   );
 }
 
@@ -188,25 +120,8 @@ function MonthlyBars({ months, currency, average }: { months: MonthBucket[]; cur
   );
 }
 
-function Highlight({ icon, title, value, note }: { icon: IconName; title: string; value: string; note: string }) {
-  const c = useColors();
-  return (
-    <Card padded style={styles.highlight}>
-      <View style={[styles.hlIcon, { backgroundColor: c.surfaceMuted }]}>
-        <Icon name={icon} color={c.link} size={18} />
-      </View>
-      <Text style={[type.caption, { color: c.textSecondary }]}>{title}</Text>
-      <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={[type.footnote, { color: c.textSecondary }]} numberOfLines={2}>
-        {note}
-      </Text>
-    </Card>
-  );
-}
-
-function GroupBars({ rows, total, currency, nameOf }: { rows: { groupId: string; share: bigint }[]; total: bigint; currency: string; nameOf: (id: string) => string }) {
+/** One bar per row, longest first, each with its share written out. */
+function ShareBars({ rows, total, currency }: { rows: { key: string; label: string; icon?: IconName; share: bigint }[]; total: bigint; currency: string }) {
   const c = useColors();
   const max = rows[0]?.share ?? 0n;
   return (
@@ -214,10 +129,11 @@ function GroupBars({ rows, total, currency, nameOf }: { rows: { groupId: string;
       {rows.slice(0, 6).map(r => {
         const w = max === 0n ? 0 : Number((r.share * 1000n) / max) / 10;
         return (
-          <View key={r.groupId} style={styles.groupRow} accessible accessibilityLabel={`${nameOf(r.groupId)}: ${formatMoney(r.share, currency)}, ${pct(r.share, total)} percent`}>
+          <View key={r.key} style={styles.groupRow} accessible accessibilityLabel={`${r.label}: ${formatMoney(r.share, currency)}, ${t('{percent} percent', { percent: pct(r.share, total) })}`}>
             <View style={styles.groupHead}>
+              {r.icon ? <Icon name={r.icon} color={c.link} size={18} /> : null}
               <Text style={[type.callout, styles.flex, { color: c.textPrimary, fontFamily: fonts.medium }]} numberOfLines={1}>
-                {nameOf(r.groupId)}
+                {r.label}
               </Text>
               <Text style={[type.footnote, tabular, { color: c.textSecondary }]}>{pct(r.share, total)}%</Text>
               <Text style={[type.callout, tabular, { color: c.textPrimary, fontFamily: fonts.semibold }]}>{formatMoney(r.share, currency)}</Text>
@@ -232,6 +148,52 @@ function GroupBars({ rows, total, currency, nameOf }: { rows: { groupId: string;
   );
 }
 
+/** People you should pay, or who should pay you: one row each, tap to settle. */
+function SettleList({ title, rows, nameOf, groupOf, onOpen }: { title: string; rows: MyTransfer[]; nameOf: (id: string) => string; groupOf: (id: string) => string; onOpen: (t: MyTransfer) => void }) {
+  const c = useColors();
+  if (!rows.length) {
+    return null;
+  }
+  const color = rows[0].direction === 'in' ? c.success : c.danger;
+  return (
+    <>
+      <SectionHeader title={title} />
+      <Card>
+        {rows.map(x => (
+          <Row
+            key={`${x.groupId}-${x.userId}-${x.currency}`}
+            title={nameOf(x.userId)}
+            subtitle={groupOf(x.groupId)}
+            left={<Avatar userId={x.userId} name={nameOf(x.userId)} size={36} />}
+            right={
+              <View style={styles.amountCol}>
+                <Text style={[type.callout, tabular, { color, fontFamily: fonts.semibold }]}>{formatMoney(x.amount_minor, x.currency)}</Text>
+                {x.direction === 'in' ? (
+                  <Pressable
+                    onPress={() =>
+                      Share.share({ message: reminderText(nameOf(x.userId), x.amount_minor, x.currency, groupOf(x.groupId)) }).catch(() => {})
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Remind {name}', { name: nameOf(x.userId) })}
+                    hitSlop={10}
+                    style={({ pressed }) => [styles.remind, { borderColor: c.border, opacity: pressed ? 0.6 : 1 }]}>
+                    <Icon name="message" color={c.link} size={14} />
+                    <Text style={[type.caption, { color: c.link, fontFamily: fonts.semibold }]}>{t('Remind')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            }
+            onPress={() => onOpen(x)}
+            accessibilityLabel={x.direction === 'in' ? t('{name} owes you {amount} in {group}', { name: nameOf(x.userId), amount: formatMoney(x.amount_minor, x.currency), group: groupOf(x.groupId) }) : t('You owe {name} {amount} in {group}', { name: nameOf(x.userId), amount: formatMoney(x.amount_minor, x.currency), group: groupOf(x.groupId) })}
+            accessibilityHint={t('Opens settle up')}
+            chevron
+          />
+        ))}
+      </Card>
+    </>
+  );
+}
+
 export function InsightsScreen() {
   const c = useColors();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -242,41 +204,74 @@ export function InsightsScreen() {
   const since = rangeStart(13);
   const res = useResource(`insights:${since}`, () => fetchInsightExpenses(since));
   const groupsRes = useResource('groups', fetchGroups);
+  const openRes = useResource('groups:open-balances', fetchOpenBalances);
 
   const s = useMemo(
     () => (userId ? analyze(res.data ?? [], userId, Number(range), (m, cur) => toHome(m, cur, fx), fx.home) : null),
     [res.data, userId, range, fx],
   );
   const names = useMemo(() => new Map((groupsRes.data ?? []).map(g => [g.id, g.name])), [groupsRes.data]);
-  const nameOf = (id: string) => names.get(id) ?? 'Group';
+  const nameOf = (id: string) => names.get(id) ?? t('Group');
+  const transfers = useMemo(
+    () =>
+      userId && openRes.data
+        ? myTransfers(
+            openRes.data.map(g => ({ groupId: g.groupId, balances: g.balances.map(b => ({ ...b, net_minor: toMinor(b.net_minor) })) })),
+            userId,
+          )
+        : [],
+    [openRes.data, userId],
+  );
+  const personOf = (id: string) => openRes.data?.[0]?.names[id] ?? t('Someone');
+  const groupNameOf = (id: string) => openRes.data?.find(g => g.groupId === id)?.groupName ?? nameOf(id);
+  const settle = (x: MyTransfer) =>
+    nav.navigate('SettleUp', {
+      groupId: x.groupId,
+      from: x.direction === 'out' ? userId ?? undefined : x.userId,
+      to: x.direction === 'out' ? x.userId : userId ?? undefined,
+      amount: minorToInput(x.amount_minor, getCurrency(x.currency).exponent),
+    });
 
   if (res.loading && !res.data) {
-    return <Loading label="Loading insights" />;
+    return <Loading label={t('Loading insights')} />;
   }
   if (res.error && !res.data) {
     return <ErrorState message={res.error.userMessage} onRetry={res.refresh} />;
   }
 
   const cur = fx.home;
-  const topGroup = s?.groups[0];
   return (
     <TabScreen
-      title="Insights"
-      eyebrow={`Last ${range} months · ${cur}`}
-      refreshControl={<RefreshControl refreshing={res.refreshing} onRefresh={res.refresh} tintColor={c.link} />}>
-      {res.error ? <Banner icon="offline" text={`${res.error.userMessage} Showing saved data.`} /> : null}
-      <Chips label="Time range" value={range} options={RANGES} onChange={setRange} />
+      title={t('Insights')}
+      refreshControl={
+        <RefreshControl
+          refreshing={res.refreshing}
+          onRefresh={() => {
+            res.refresh();
+            openRes.refresh();
+          }}
+          tintColor={c.link}
+        />
+      }>
+      {res.error ? <Banner icon="offline" text={`${res.error.userMessage} ${t('Showing saved data.')}`} /> : null}
+      {transfers.length ? (
+        <Enter>
+          <SettleList title={t("You'll get")} rows={transfers.filter(x => x.direction === 'in')} nameOf={personOf} groupOf={groupNameOf} onOpen={settle} />
+          <SettleList title={t('You owe')} rows={transfers.filter(x => x.direction === 'out')} nameOf={personOf} groupOf={groupNameOf} onOpen={settle} />
+        </Enter>
+      ) : null}
+      <Chips label={t('Time range')} value={range} options={RANGES.map(r => ({ ...r, label: t(r.label) }))} onChange={setRange} />
       {s?.skipped.length ? (
         <Banner
           icon="offline"
-          text={`${s.skipped.join(', ')} not included: no exchange rate yet.`}
+          text={t('{currencies} not included: no exchange rate yet.', { currencies: s.skipped.join(', ') })}
         />
       ) : null}
       {!s || s.count === 0 ? (
         <EmptyState
           icon="chart"
-          title="No spending to show yet"
-          body="Your spending shows up here once you're in an expense."
+          title={t('No spending to show yet')}
+          body={t("Your spending shows up here once you're in an expense.")}
         />
       ) : (
         <>
@@ -285,48 +280,19 @@ export function InsightsScreen() {
           </Enter>
 
           <Enter index={1}>
-            <PaidVsShare s={s} currency={cur} />
-          </Enter>
-
-          <Enter index={2}>
-            <SectionHeader title="Month by month" />
+            <SectionHeader title={t('Month by month')} />
             <MonthlyBars key={`${range}-${cur}`} months={s.months} currency={cur} average={s.monthlyAverage} />
           </Enter>
 
-          <Enter index={3}>
-            <SectionHeader title="Highlights" />
-            <View style={styles.highlights}>
-              <Highlight
-                icon="calendar"
-                title="Busiest day"
-                value={s.busiestWeekday === null ? '—' : WEEKDAYS[s.busiestWeekday]}
-                note={s.busiestWeekday === null ? 'Nothing yet' : `${pct(s.weekdays[s.busiestWeekday], s.share)}% of your share`}
-              />
-              <Highlight
-                icon="users"
-                title="Top group"
-                value={topGroup ? nameOf(topGroup.groupId) : '—'}
-                note={topGroup ? `${pct(topGroup.share, s.share)}% of your share` : 'Nothing yet'}
-              />
-              <Highlight icon="wallet" title="Per expense" value={formatMoney(s.perExpense, cur)} note="Your average share" />
-              <Highlight
-                icon="list"
-                title="Expenses"
-                value={String(s.count)}
-                note={`About ${Math.max(1, Math.round(s.count / Number(range)))} a month`}
-              />
-            </View>
-          </Enter>
-
           {s.top.length ? (
-            <Enter index={4}>
-              <SectionHeader title="Your biggest expenses" />
+            <Enter index={2}>
+              <SectionHeader title={t('Biggest expenses')} />
               <Card>
-                {s.top.map((t, i) => (
+                {s.top.map((x, i) => (
                   <Row
-                    key={t.id}
-                    title={t.title}
-                    subtitle={`${nameOf(t.groupId)} · ${formatDay(t.date)}`}
+                    key={x.id}
+                    title={x.title}
+                    subtitle={`${nameOf(x.groupId)} · ${formatDay(x.date)}`}
                     left={
                       <View style={[styles.rank, { backgroundColor: c.surfaceMuted }]}>
                         <Text style={[type.headline, { color: c.link }]}>{i + 1}</Text>
@@ -334,13 +300,13 @@ export function InsightsScreen() {
                     }
                     right={
                       <View style={styles.amountCol}>
-                        <Text style={[type.callout, tabular, { color: c.textPrimary, fontFamily: fonts.semibold }]}>{formatMoney(t.share, cur)}</Text>
-                        {t.currency !== cur ? (
-                          <Text style={[type.caption, tabular, { color: c.textSecondary }]}>of {formatMoney(t.amount, t.currency)}</Text>
+                        <Text style={[type.callout, tabular, { color: c.textPrimary, fontFamily: fonts.semibold }]}>{formatMoney(x.share, cur)}</Text>
+                        {x.currency !== cur ? (
+                          <Text style={[type.caption, tabular, { color: c.textSecondary }]}>{t('of {amount}', { amount: formatMoney(x.amount, x.currency) })}</Text>
                         ) : null}
                       </View>
                     }
-                    onPress={() => nav.navigate('Expense', { groupId: t.groupId, expenseId: t.id })}
+                    onPress={() => nav.navigate('Expense', { groupId: x.groupId, expenseId: x.id })}
                     chevron
                   />
                 ))}
@@ -348,16 +314,27 @@ export function InsightsScreen() {
             </Enter>
           ) : null}
 
+          {s.categories.some(k => k.category !== 'other') ? (
+            <Enter index={3}>
+              <SectionHeader title={t('By category')} />
+              <ShareBars
+                rows={s.categories.map(k => ({ key: k.category, label: t(categoryOf(k.category).label), icon: categoryOf(k.category).icon, share: k.share }))}
+                total={s.share}
+                currency={cur}
+              />
+            </Enter>
+          ) : null}
+
           {s.groups.length ? (
-            <Enter index={5}>
-              <SectionHeader title="By group" />
-              <GroupBars rows={s.groups} total={s.share} currency={cur} nameOf={nameOf} />
+            <Enter index={4}>
+              <SectionHeader title={t('By group')} />
+              <ShareBars rows={s.groups.map(g => ({ key: g.groupId, label: nameOf(g.groupId), share: g.share }))} total={s.share} currency={cur} />
             </Enter>
           ) : null}
 
           <Text style={[type.footnote, { color: c.textSecondary }]}>
-            Your share of each expense, whoever paid.
-            {s.converted ? ` Other currencies ≈ ${cur} at market rate.` : ''}
+            {t('Your share of each expense, whoever paid.')}
+            {s.converted ? ` ${t('Other currencies ≈ {currency} at market rate.', { currency: cur })}` : ''}
           </Text>
         </>
       )}
@@ -368,13 +345,8 @@ export function InsightsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   heroAmount: { fontFamily: fonts.bold, fontSize: 38, lineHeight: 46, letterSpacing: -1, marginTop: space.xs },
-  heroChips: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
-  heroChip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs + 2, borderRadius: radius.full },
-  heroSplit: { flexDirection: 'row', marginTop: space.lg, paddingTop: space.lg, borderTopWidth: StyleSheet.hairlineWidth, gap: space.lg, marginBottom: space.sm },
-  heroDivider: { width: StyleSheet.hairlineWidth },
-  cardGap: { gap: space.md },
+  heroChip: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: space.xs, marginTop: space.sm, marginBottom: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs + 2, borderRadius: radius.full },
   pairRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.lg },
-  compare: { gap: space.xs + 2 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingTop: space.xs },
   avgSwatch: { width: 14, borderTopWidth: 1.5, borderStyle: 'dashed' },
   chart: { flexDirection: 'row', height: 168, marginTop: space.lg, alignItems: 'flex-end', gap: space.xs },
@@ -385,11 +357,9 @@ const styles = StyleSheet.create({
   barTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '70%', maxWidth: 28, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
   barLabel: { fontSize: 11, lineHeight: 14 },
-  highlights: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  highlight: { flexBasis: '47%', flexGrow: 1, gap: 2 },
-  hlIcon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
   rank: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  amountCol: { alignItems: 'flex-end', gap: 2 },
+  amountCol: { alignItems: 'flex-end', gap: space.xs + 2 },
+  remind: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm + 2, paddingVertical: space.xs, borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth },
   groupList: { gap: space.lg },
   groupRow: { gap: space.xs + 2 },
   groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },

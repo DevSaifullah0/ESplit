@@ -1,31 +1,33 @@
+import { t, tk } from '../i18n/t';
+
 // Stable error codes returned by the RPCs plus client-side conditions.
 export const ERROR_MESSAGES = {
-  NOT_AUTHENTICATED: 'Your session has ended. Please sign in again.',
-  NOT_GROUP_MEMBER: "You're not a member of this group anymore.",
-  INSUFFICIENT_PERMISSION: 'Only a group admin can do that.',
-  INVALID_INPUT: 'Some details are missing or invalid.',
-  INVALID_CURRENCY: 'That currency is not supported.',
-  INVALID_SPLITS: 'The split is not valid.',
-  INVALID_SPLIT_TOTAL: "The split doesn't add up to the expense amount.",
-  INVALID_PAYER: 'The payer is not an active member of this group.',
-  INVALID_PARTICIPANT: 'Someone in this split is no longer an active member of the group.',
-  CURRENCY_MISMATCH: "The amount's currency doesn't match the group currency.",
-  CURRENCY_LOCKED: "The currency can't be changed after expenses or settlements are recorded.",
-  IDEMPOTENCY_CONFLICT: 'This request conflicts with an earlier one. Please review and save again.',
-  STALE_VERSION: 'Someone else changed this expense. Reload it and try again.',
-  EXPENSE_VOIDED: 'This expense has been deleted.',
-  SAME_USER: "Payer and recipient can't be the same person.",
-  ALREADY_REVERSED: 'This settlement has already been reversed.',
-  CANNOT_REVERSE_REVERSAL: "A reversal can't be reversed. Record a new settlement instead.",
-  GROUP_ARCHIVED: 'This group is archived and read-only.',
-  INVITE_INVALID: 'This invite link is invalid or has expired.',
-  LAST_ADMIN: 'Make someone else an admin first.',
-  BALANCE_NOT_SETTLED: 'This balance must be settled to zero first.',
-  NOT_FOUND: "That item couldn't be found.",
-  NETWORK: "You're offline or the server can't be reached.",
-  SERVER_UNAVAILABLE: "We couldn't connect to ESplit. Please try again shortly.",
-  RATE_LIMITED: 'Too many attempts. Wait a minute and try again.',
-  UNKNOWN: 'Something went wrong. Please try again.',
+  NOT_AUTHENTICATED: tk('Your session has ended. Please sign in again.'),
+  NOT_GROUP_MEMBER: tk("You're not a member of this group anymore."),
+  INSUFFICIENT_PERMISSION: tk('Only a group admin can do that.'),
+  INVALID_INPUT: tk('Some details are missing or invalid.'),
+  INVALID_CURRENCY: tk('That currency is not supported.'),
+  INVALID_SPLITS: tk('The split is not valid.'),
+  INVALID_SPLIT_TOTAL: tk("The split doesn't add up to the expense amount."),
+  INVALID_PAYER: tk('The payer is not an active member of this group.'),
+  INVALID_PARTICIPANT: tk('Someone in this split is no longer an active member of the group.'),
+  CURRENCY_MISMATCH: tk("The amount's currency doesn't match the group currency."),
+  CURRENCY_LOCKED: tk("The currency can't be changed after expenses or settlements are recorded."),
+  IDEMPOTENCY_CONFLICT: tk('This request conflicts with an earlier one. Please review and save again.'),
+  STALE_VERSION: tk('Someone else changed this expense. Reload it and try again.'),
+  EXPENSE_VOIDED: tk('This expense has been deleted.'),
+  SAME_USER: tk("Payer and recipient can't be the same person."),
+  ALREADY_REVERSED: tk('This settlement has already been reversed.'),
+  CANNOT_REVERSE_REVERSAL: tk("A reversal can't be reversed. Record a new settlement instead."),
+  GROUP_ARCHIVED: tk('This group is archived and read-only.'),
+  INVITE_INVALID: tk('This invite link is invalid or has expired.'),
+  LAST_ADMIN: tk('Make someone else an admin first.'),
+  BALANCE_NOT_SETTLED: tk('This balance must be settled to zero first.'),
+  NOT_FOUND: tk("That item couldn't be found."),
+  NETWORK: tk("You're offline or the server can't be reached."),
+  SERVER_UNAVAILABLE: tk("We couldn't connect to ESplit. Please try again shortly."),
+  RATE_LIMITED: tk('Too many attempts. Wait a minute and try again.'),
+  UNKNOWN: tk('Something went wrong. Please try again.'),
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
@@ -45,7 +47,7 @@ export class AppError extends Error {
     this.name = 'AppError';
   }
   get userMessage(): string {
-    return ERROR_MESSAGES[this.code];
+    return t(ERROR_MESSAGES[this.code]);
   }
   get permanent(): boolean {
     return PERMANENT.has(this.code);
@@ -96,22 +98,24 @@ export type AuthFailure = {
   message: string;
   /** Sign-in was refused because the email address isn't verified yet. */
   unverified?: boolean;
+  /** The auth error code, when it was one we know. */
+  code?: string;
 };
 
 export const AUTH_MESSAGES: Record<string, string> = {
-  invalid_credentials: 'Email or password is incorrect.',
-  email_not_confirmed: 'Verify your email address to finish signing in.',
-  user_already_exists: 'An account with this email already exists. Sign in instead.',
-  email_exists: 'An account with this email already exists. Sign in instead.',
-  weak_password: 'Choose a stronger password: at least 8 characters, not a common one.',
-  same_password: 'Your new password must be different from the old one.',
-  otp_expired: 'That code is wrong or has expired. Request a new one.',
-  user_banned: 'This account has been disabled. Contact support for help.',
-  signup_disabled: 'New sign-ups are turned off right now.',
-  email_address_invalid: 'Enter a valid email address.',
-  over_email_send_rate_limit: 'Too many emails sent. Wait a minute before asking for another code.',
-  over_request_rate_limit: 'Too many attempts. Wait a minute and try again.',
-  email_send_failed: "We couldn't send the email right now. Try again in a few minutes.",
+  invalid_credentials: tk('Email or password is incorrect.'),
+  email_not_confirmed: tk('Verify your email address to finish signing in.'),
+  user_already_exists: tk('An account with this email already exists. Sign in instead.'),
+  email_exists: tk('An account with this email already exists. Sign in instead.'),
+  weak_password: tk('Choose a stronger password: at least 8 characters, not a common one.'),
+  same_password: tk('Your new password must be different from the old one.'),
+  otp_expired: tk('That code is wrong or has expired. Request a new one.'),
+  user_banned: tk('This account has been disabled. Contact support for help.'),
+  signup_disabled: tk('New sign-ups are turned off right now.'),
+  email_address_invalid: tk('Enter a valid email address.'),
+  over_email_send_rate_limit: tk('Too many emails sent. Wait a minute before asking for another code.'),
+  over_request_rate_limit: tk('Too many attempts. Wait a minute and try again.'),
+  email_send_failed: tk("We couldn't send the email right now. Try again in a few minutes."),
 };
 
 /**
@@ -123,26 +127,26 @@ export function toAuthFailure(err: unknown): AuthFailure {
   const code = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
   if (code in AUTH_MESSAGES) {
-    return { message: AUTH_MESSAGES[code], unverified: code === 'email_not_confirmed' };
+    return { message: t(AUTH_MESSAGES[code]), unverified: code === 'email_not_confirmed', code };
   }
   // Older servers send no code; fall back to the documented messages.
   if (/invalid login credentials/i.test(message)) {
-    return { message: AUTH_MESSAGES.invalid_credentials };
+    return { message: t(AUTH_MESSAGES.invalid_credentials), code: 'invalid_credentials' };
   }
   if (/email not confirmed/i.test(message)) {
-    return { message: AUTH_MESSAGES.email_not_confirmed, unverified: true };
+    return { message: t(AUTH_MESSAGES.email_not_confirmed), unverified: true };
   }
   if (/already registered/i.test(message)) {
-    return { message: AUTH_MESSAGES.user_already_exists };
+    return { message: t(AUTH_MESSAGES.user_already_exists) };
   }
   // The server could not send a confirmation, reset or sign-in email (mailer
   // misconfigured or over its quota). It arrives as a 500, which would
   // otherwise read as a connection problem.
   if (/error sending .*email/i.test(message)) {
-    return { message: AUTH_MESSAGES.email_send_failed };
+    return { message: t(AUTH_MESSAGES.email_send_failed) };
   }
   if (/token has expired|invalid.*otp|otp.*invalid/i.test(message)) {
-    return { message: AUTH_MESSAGES.otp_expired };
+    return { message: t(AUTH_MESSAGES.otp_expired) };
   }
   return { message: toAppError(err).userMessage };
 }

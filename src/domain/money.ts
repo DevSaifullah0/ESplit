@@ -1,5 +1,6 @@
 // Money is always integer minor units held as bigint. Never use floats.
 import { currencySymbol, getCurrency } from './currencies';
+import { t } from '../i18n/t';
 
 /** Largest amount the server accepts (fits exactly in a JS number / JSON). */
 export const MAX_MINOR = 999_999_999_999_999n;
@@ -71,16 +72,18 @@ export function amountProblem(input: string, exponent: number): string | null {
   }
   const value = parseAmount(input, exponent);
   if (value !== null) {
-    return value === 0n ? 'Enter an amount greater than 0.' : null;
+    return value === 0n ? t('Enter an amount greater than 0.') : null;
   }
   const m = s.match(/^(\d*)(?:\.(\d*))?$/);
   if (!m || (!m[1] && !m[2])) {
-    return exponent === 0 ? 'Enter a whole number, like 1200.' : 'Enter a number, like 12.50.';
+    return exponent === 0 ? t('Enter a whole number, like 1200.') : t('Enter a number, like 12.50.');
   }
   if ((m[2] ?? '').length > exponent) {
     return exponent === 0
-      ? "This currency doesn't use decimals. Enter a whole number."
-      : `Use at most ${exponent} decimal place${exponent === 1 ? '' : 's'} for this currency.`;
+      ? t("This currency doesn't use decimals. Enter a whole number.")
+      : exponent === 1
+        ? t('Use at most 1 decimal place for this currency.')
+        : t('Use at most {count} decimal places for this currency.', { count: exponent });
   }
-  return 'That amount is too large.';
+  return t('That amount is too large.');
 }

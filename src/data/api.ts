@@ -55,6 +55,10 @@ export type Expense = {
   updated_by: string | null;
   deleted_at: string | null;
   delete_reason: string | null;
+  /** One of CATEGORIES (src/domain/categories.ts), or null. */
+  category?: string | null;
+  /** Receipt photo: object path in the private "receipts" bucket. */
+  receipt_path?: string | null;
   splits: Split[];
 };
 export type Settlement = {
@@ -176,6 +180,33 @@ export async function fetchGroups(): Promise<GroupSummary[]> {
   }));
 }
 
+/**
+ * Balances of every group where you aren't settled, with member names: what
+ * Insights needs to show who pays you and whom you pay.
+ */
+export async function fetchOpenBalances(): Promise<
+  { groupId: string; groupName: string; balances: Balance[]; names: Record<string, string> }[]
+> {
+  const mine = await rpc<{ group_id: string; net_minor: number }[]>('get_my_group_balances');
+  const ids = [...new Set(mine.filter(b => Number(b.net_minor) !== 0).map(b => b.group_id))];
+  if (!ids.length) {
+    return [];
+  }
+  const db = supabase();
+  const [groups, members, balances] = await Promise.all([
+    run<{ id: string; name: string }[]>(db.from('groups').select('id, name').in('id', ids)),
+    run<{ group_id: string; user_id: string; profile: { display_name: string } | null }[]>(
+      db.from('group_members').select('group_id, user_id, profile:profiles(display_name)').in('group_id', ids),
+    ),
+    Promise.all(ids.map(id => rpc<Balance[]>('get_group_balances', { p_group_id: id }))),
+  ]);
+  const names: Record<string, string> = {};
+  members.forEach(m => {
+    names[m.user_id] = m.profile?.display_name ?? 'Deleted user';
+  });
+  return ids.map((id, i) => ({ groupId: id, groupName: groups.find(g => g.id === id)?.name ?? 'Group', balances: balances[i], names }));
+}
+
 const expensePage = (groupId: string, from: number) =>
   run<Expense[]>(
     supabase()
@@ -272,14 +303,14 @@ export async function fetchActivity(
   };
 }
 
-export type InsightExpense = Pick<Expense, 'id' | 'group_id' | 'title' | 'paid_by' | 'amount_minor' | 'currency' | 'expense_date' | 'splits'>;
+export type InsightExpense = Pick<Expense, 'id' | 'group_id' | 'title' | 'paid_by' | 'amount_minor' | 'currency' | 'expense_date' | 'splits' | 'category'>;
 
 /** Live (not voided) expenses since a date across every group you can read. */
 export async function fetchInsightExpenses(sinceDate: string): Promise<InsightExpense[]> {
   return run<InsightExpense[]>(
     supabase()
       .from('expenses')
-      .select('id, group_id, title, paid_by, amount_minor, currency, expense_date, splits:expense_splits(user_id, share_minor)')
+      .select('id, group_id, title, paid_by, amount_minor, currency, expense_date, category, splits:expense_splits(user_id, share_minor)')
       .is('deleted_at', null)
       .gte('expense_date', sinceDate)
       .order('expense_date', { ascending: false })
@@ -368,6 +399,17 @@ export const uploadGroupPhoto = (groupId: string, jpegBase64: string) => uploadJ
 /** Best-effort removal of a photo that's no longer used. */
 export const removeGroupPhoto = (path: string) => removeObject(PHOTOS, path);
 
+const RECEIPTS = 'receipts';
+
+/** Uploads a receipt photo for an expense in this group; returns its object path. Members only (storage policy). */
+export const uploadReceipt = (groupId: string, jpegBase64: string) => uploadJpeg(RECEIPTS, groupId, jpegBase64);
+
+/** A short-lived link to a receipt photo, or null. */
+export async function receiptUrl(path: string): Promise<string | null> {
+  const [url] = await signedUrls(RECEIPTS, [path]);
+  return url;
+}
+
 async function uploadJpeg(bucket: string, folder: string, jpegBase64: string): Promise<string> {
   const path = `${folder}/${uuid()}.jpg`;
   const { error } = await supabase().storage.from(bucket).upload(path, base64ToBytes(jpegBase64), { contentType: 'image/jpeg', upsert: false });
@@ -390,6 +432,7 @@ export const updateGroup = (groupId: string, name: string, description: string |
   });
 
 export const archiveGroup = (groupId: string) => rpc('archive_group', { p_group_id: groupId });
+export const unarchiveGroup = (groupId: string) => rpc('unarchive_group', { p_group_id: groupId });
 export const createInvite = (groupId: string) => rpc<Invite>('create_group_invite', { p_group_id: groupId });
 export const revokeInvite = (inviteId: string) => rpc('revoke_group_invite', { p_invite_id: inviteId });
 export const previewInvite = (token: string) =>
@@ -402,6 +445,13 @@ export const leaveGroup = (groupId: string) => rpc('leave_group', { p_group_id: 
 export const registerPushToken = (token: string, platform: 'android' | 'ios') =>
   rpc<void>('register_push_token', { p_token: token, p_platform: platform });
 export const unregisterPushToken = (token: string) => rpc<void>('unregister_push_token', { p_token: token });
+
+/** Which pushes this account wants (both on by default), and its muted groups. */
+export type NotificationPrefs = { expenses: boolean; settlements: boolean; muted_groups: string[] };
+export const getNotificationPrefs = () => rpc<NotificationPrefs>('get_notification_prefs');
+export const setNotificationPrefs = (expenses: boolean, settlements: boolean) =>
+  rpc<void>('set_notification_prefs', { p_expenses: expenses, p_settlements: settlements });
+export const setGroupMuted = (groupId: string, muted: boolean) => rpc<void>('set_group_muted', { p_group_id: groupId, p_muted: muted });
 
 /** Removes the login and personal details; shared history keeps a "Deleted user" entry. */
 export const deleteMyAccount = () => rpc<void>('delete_my_account');
@@ -417,6 +467,8 @@ export type ExpenseEdit = {
   paid_by: string;
   expense_date: string;
   splits: { user_id: string; share_minor: bigint }[];
+  category: string | null;
+  receipt_path: string | null;
 };
 
 const splitsJson = (splits: { user_id: string; share_minor: bigint | string }[]) =>
@@ -433,6 +485,8 @@ export const updateExpense = (expenseId: string, expectedVersion: number, e: Exp
     p_expense_date: e.expense_date,
     p_splits: splitsJson(e.splits),
     p_idempotency_key: key,
+    p_category: e.category,
+    p_receipt_path: e.receipt_path,
   });
 
 export const voidExpense = (expenseId: string, reason: string | null, key: string) =>
@@ -459,6 +513,9 @@ export async function sendCommand(cmd: OutboxCommand, key: string): Promise<unkn
       p_expense_date: p.expense_date,
       p_splits: splitsJson(p.splits),
       p_idempotency_key: key,
+      // Older queued commands have neither; the server treats missing as none.
+      ...(p.category ? { p_category: p.category } : {}),
+      ...(p.receipt_path ? { p_receipt_path: p.receipt_path } : {}),
     });
   }
   const p = cmd.payload;

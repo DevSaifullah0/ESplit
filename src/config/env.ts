@@ -2,6 +2,12 @@ import { GENERATED_ENV } from './env.generated';
 
 export type Env = { supabaseUrl: string; supabaseAnonKey: string; appEnv: string };
 
+/** Google sign-in client IDs; empty strings when not configured (the button is hidden). */
+export function googleClientIds(): { web: string; ios: string } {
+  const g = GENERATED_ENV as { GOOGLE_WEB_CLIENT_ID?: string; GOOGLE_IOS_CLIENT_ID?: string };
+  return { web: (g.GOOGLE_WEB_CLIENT_ID ?? '').trim(), ios: (g.GOOGLE_IOS_CLIENT_ID ?? '').trim() };
+}
+
 /** Validates configuration; returns a list of problems instead of crashing. */
 export function readEnv(): { env: Env | null; problems: string[] } {
   const problems: string[] = [];

@@ -8,6 +8,7 @@ import ReAnimated, { interpolate, useAnimatedStyle, useSharedValue, withSpring }
 import { minTouch, radius, shadows, springs, useColors, useTheme } from '../theme';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 const TRACK_W = 60;
 const TRACK_H = 34;
@@ -45,7 +46,7 @@ export function ThemeSwitch() {
     <Pressable
       onPress={toggle}
       accessibilityRole="switch"
-      accessibilityLabel="Dark mode"
+      accessibilityLabel={t('Dark mode')}
       accessibilityState={{ checked: isDark }}
       hitSlop={4}
       style={({ pressed }) => [styles.hit, pressed && styles.pressed]}>

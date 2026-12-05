@@ -23,6 +23,7 @@ import { SyncBanner } from '../ui/SyncBanner';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
 import { fonts, radius, shadows, space, tabular, type, useColors } from '../theme';
+import { t, tn } from '../i18n';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -36,7 +37,7 @@ function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
       onPress={onPress}
       scaleTo={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`${g.name}${g.archived_at ? ', archived' : ''}. ${lines.map(l => l.text).join('. ')}`}
+      accessibilityLabel={`${g.name}${g.archived_at ? `, ${t('archived')}` : ''}. ${lines.map(l => l.text).join('. ')}`}
       style={[styles.card, shadows.sm, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow }]}>
       <GroupAvatar group={g} size={44} />
       <View style={styles.cardText}>
@@ -44,7 +45,7 @@ function GroupCard({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
           {g.name}
         </Text>
         <Text style={[type.footnote, { color: c.textSecondary }]} numberOfLines={1}>
-          {g.archived_at ? `Archived · ${g.base_currency}` : g.description?.trim() || g.base_currency}
+          {g.archived_at ? `${t('Archived')} · ${g.base_currency}` : g.description?.trim() || g.base_currency}
         </Text>
       </View>
       <View style={styles.cardRight}>
@@ -80,7 +81,7 @@ export function SearchField({ value, onChangeText, placeholder }: { value: strin
         style={[type.body, styles.searchInput, { color: c.textPrimary }]}
       />
       {value && Platform.OS === 'android' ? (
-        <Pressable onPress={() => onChangeText('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} style={styles.clear}>
+        <Pressable onPress={() => onChangeText('')} accessibilityRole="button" accessibilityLabel={t('Clear search')} hitSlop={8} style={styles.clear}>
           <Icon name="close" color={c.textSecondary} size={18} />
         </Pressable>
       ) : null}
@@ -95,7 +96,7 @@ export function GroupsScreen() {
   const { data, error, loading, refreshing, refresh } = useResource('groups', fetchGroups);
 
   if (loading && !data) {
-    return <Loading label="Loading groups" />;
+    return <Loading label={t('Loading groups')} />;
   }
   if (error && !data) {
     return <ErrorState message={error.userMessage} onRetry={refresh} />;
@@ -109,33 +110,33 @@ export function GroupsScreen() {
 
   return (
     <TabScreen
-      title="Groups"
-      right={groups.length ? <IconButton icon="plus" label="New group" onPress={() => nav.navigate('CreateGroup')} /> : null}
+      title={t('Groups')}
+      right={groups.length ? <IconButton icon="plus" label={t('New group')} onPress={() => nav.navigate('CreateGroup')} /> : null}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.link} />}>
       <SyncBanner />
-      {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
+      {error ? <Banner icon="offline" text={`${error.userMessage} ${t('Showing saved data.')}`} /> : null}
       {groups.length === 0 ? (
-        <EmptyState icon="users" title="No groups yet" body="Create one, or join with an invite code.">
-          <Button label="New group" icon="plus" onPress={() => nav.navigate('CreateGroup')} />
-          <Button label="Join with a code" kind="secondary" icon="link" onPress={() => nav.navigate('JoinGroup')} />
+        <EmptyState icon="users" title={t('No groups yet')} body={t('Create one, or join with an invite code.')}>
+          <Button label={t('New group')} icon="plus" onPress={() => nav.navigate('CreateGroup')} />
+          <Button label={t('Join with a code')} kind="secondary" icon="link" onPress={() => nav.navigate('JoinGroup')} />
         </EmptyState>
       ) : (
         <>
-          <SearchField value={q} onChangeText={setQ} placeholder="Search groups" />
+          <SearchField value={q} onChangeText={setQ} placeholder={t('Search groups')} />
           <View style={styles.buttons}>
             <View style={styles.flex}>
-              <Button label="New group" icon="plus" compact onPress={() => nav.navigate('CreateGroup')} />
+              <Button label={t('New group')} icon="plus" compact onPress={() => nav.navigate('CreateGroup')} />
             </View>
             <View style={styles.flex}>
-              <Button label="Join" kind="secondary" icon="link" compact onPress={() => nav.navigate('JoinGroup')} />
+              <Button label={t('Join')} kind="secondary" icon="link" compact onPress={() => nav.navigate('JoinGroup')} />
             </View>
           </View>
           {shown.length === 0 ? (
-            <EmptyState icon="search" title="No matching groups" body={`Nothing called "${q.trim()}". Check the spelling or clear the search.`} />
+            <EmptyState icon="search" title={t('No matching groups')} body={t('Nothing called "{query}". Check the spelling or clear the search.', { query: q.trim() })} />
           ) : null}
           {active.length ? (
             <View style={styles.list}>
-              <SectionHeader title={needle ? 'Results' : 'Active'} />
+              <SectionHeader title={needle ? t('Results') : t('Active')} />
               {active.map((g, i) => (
                 <Enter key={g.id} index={i}>
                   <GroupCard g={g} onPress={() => open(g)} />
@@ -145,13 +146,13 @@ export function GroupsScreen() {
           ) : null}
           {archived.length ? (
             <View style={styles.list}>
-              <SectionHeader title="Archived" />
+              <SectionHeader title={t('Archived')} />
               {archived.map((g, i) => (
                 <Enter key={g.id} index={active.length + i}>
                   <GroupCard g={g} onPress={() => open(g)} />
                 </Enter>
               ))}
-              <Text style={[type.footnote, { color: c.textSecondary }]}>Archived groups are read-only.</Text>
+              <Text style={[type.footnote, { color: c.textSecondary }]}>{t('Archived groups are read-only.')}</Text>
             </View>
           ) : null}
         </>
@@ -181,7 +182,7 @@ export function PickGroupScreen({ navigation, route }: ScreenProps<'PickGroup'>)
   }, [only, go]);
 
   if (loading && !data) {
-    return <Loading label="Loading groups" />;
+    return <Loading label={t('Loading groups')} />;
   }
   if (error && !data) {
     return <ErrorState message={error.userMessage} onRetry={refresh} />;
@@ -189,9 +190,9 @@ export function PickGroupScreen({ navigation, route }: ScreenProps<'PickGroup'>)
   if (active.length === 0) {
     return (
       <Screen>
-        <EmptyState icon="users" title="Start with a group" body={action === 'expense' ? 'Expenses live in a group. Create one or join with an invite code first.' : 'Payments are recorded inside a group. Create or join one first.'}>
-          <Button label="New group" icon="plus" onPress={() => navigation.replace('CreateGroup')} />
-          <Button label="Join with a code" kind="secondary" icon="link" onPress={() => navigation.replace('JoinGroup')} />
+        <EmptyState icon="users" title={t('Start with a group')} body={action === 'expense' ? t('Expenses live in a group. Create one or join with an invite code first.') : t('Payments are recorded inside a group. Create or join one first.')}>
+          <Button label={t('New group')} icon="plus" onPress={() => navigation.replace('CreateGroup')} />
+          <Button label={t('Join with a code')} kind="secondary" icon="link" onPress={() => navigation.replace('JoinGroup')} />
         </EmptyState>
       </Screen>
     );
@@ -200,8 +201,8 @@ export function PickGroupScreen({ navigation, route }: ScreenProps<'PickGroup'>)
   const shown = needle ? active.filter(g => g.name.toLowerCase().includes(needle)) : active;
   return (
     <Screen>
-      <Body secondary>{action === 'expense' ? 'Which group is this expense for?' : 'Which group are you settling up in?'}</Body>
-      {active.length > 6 ? <SearchField value={q} onChangeText={setQ} placeholder="Search groups" /> : null}
+      <Body secondary>{action === 'expense' ? t('Which group is this expense for?') : t('Which group are you settling up in?')}</Body>
+      {active.length > 6 ? <SearchField value={q} onChangeText={setQ} placeholder={t('Search groups')} /> : null}
       <View style={styles.list}>
         {shown.map(g => (
           <GroupCard key={g.id} g={g} onPress={() => go(g)} />
@@ -215,13 +216,13 @@ export function CurrencyField({ value, onPress, disabled, helper }: { value: str
   const c = useColors();
   return (
     <View style={{ gap: space.xs }}>
-      <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold }]}>Currency</Text>
+      <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold }]}>{t('Currency')}</Text>
       <Pressable
         onPress={onPress}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={`Currency: ${getCurrency(value).name}, ${value}`}
-        accessibilityHint={disabled ? helper : 'Opens the currency list'}
+        accessibilityLabel={`${t('Currency')}: ${getCurrency(value).name}, ${value}`}
+        accessibilityHint={disabled ? helper : t('Opens the currency list')}
         accessibilityState={{ disabled: !!disabled }}
         style={{
           minHeight: 54,
@@ -254,7 +255,7 @@ export function CreateGroupScreen({ navigation, route }: ScreenProps<'CreateGrou
   const [error, setError] = useState<string | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
   const toast = useToast();
-  const leave = useUnsavedChanges(!!(name.trim() || description.trim()), "This group hasn't been created yet.");
+  const leave = useUnsavedChanges(!!(name.trim() || description.trim()), t("This group hasn't been created yet."));
 
   useEffect(() => {
     if (route.params?.pickedCurrency) {
@@ -284,21 +285,21 @@ export function CreateGroupScreen({ navigation, route }: ScreenProps<'CreateGrou
     <Screen>
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
       <TextField
-        label="Group name"
+        label={t('Group name')}
         value={name}
         onChangeText={setName}
         onBlur={() => setNameTouched(true)}
-        placeholder="e.g. Hunza trip"
+        placeholder={t('e.g. Hunza trip')}
         maxLength={100}
-        error={nameTouched && !name.trim() ? 'Enter a group name.' : null}
+        error={nameTouched && !name.trim() ? t('Enter a group name.') : null}
       />
-      <TextField label="Description (optional)" value={description} onChangeText={setDescription} maxLength={500} multiline />
+      <TextField label={t('Description (optional)')} value={description} onChangeText={setDescription} maxLength={500} multiline />
       <CurrencyField
         value={currency}
         onPress={() => navigation.navigate('CurrencyPicker', { selected: currency, returnTo: 'CreateGroup' })}
-        helper="Locked once money is recorded."
+        helper={t('Locked once money is recorded.')}
       />
-      <Button label="Create group" disabled={!name.trim()} busy={busy} onPress={save} />
+      <Button label={t('Create group')} disabled={!name.trim()} busy={busy} onPress={save} />
     </Screen>
   );
 }
@@ -309,8 +310,8 @@ export function extractInviteCode(text: string): string {
   return (m ? m[0] : text.trim()).toLowerCase();
 }
 
-export function JoinGroupScreen({ navigation }: ScreenProps<'JoinGroup'>) {
-  const [text, setText] = useState('');
+export function JoinGroupScreen({ navigation, route }: ScreenProps<'JoinGroup'>) {
+  const [text, setText] = useState(route.params?.code ?? '');
   const [preview, setPreview] = useState<{ name: string; base_currency: string; member_count: number } | null>(null);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -328,6 +329,20 @@ export function JoinGroupScreen({ navigation }: ScreenProps<'JoinGroup'>) {
       setBusy(false);
     }
   };
+  // Opened from an invite link: look the group up straight away.
+  const linked = route.params?.code;
+  useEffect(() => {
+    if (linked) {
+      setText(linked);
+      setPreview(null);
+      setBusy(true);
+      setError(null);
+      previewInvite(extractInviteCode(linked))
+        .then(setPreview, e => setError(toAppError(e).userMessage))
+        .finally(() => setBusy(false));
+    }
+  }, [linked]);
+
   const join = async () => {
     setBusy(true);
     setError(null);
@@ -335,7 +350,7 @@ export function JoinGroupScreen({ navigation }: ScreenProps<'JoinGroup'>) {
       const { group_id } = await joinGroup(code);
       invalidate('groups');
       invalidate('activity');
-      toast(`You joined ${preview?.name ?? 'the group'}`);
+      toast(preview?.name ? t('You joined {name}', { name: preview.name }) : t('You joined the group'));
       navigation.goBack();
       navigation.navigate('Group', { groupId: group_id, name: preview?.name });
     } catch (e) {
@@ -347,10 +362,10 @@ export function JoinGroupScreen({ navigation }: ScreenProps<'JoinGroup'>) {
 
   return (
     <Screen>
-      <Body secondary>Paste the invite code or message.</Body>
+      <Body secondary>{t('Paste the invite code or message.')}</Body>
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
       <TextField
-        label="Invite code"
+        label={t('Invite code')}
         value={text}
         onChangeText={t => {
           setText(t);
@@ -362,13 +377,13 @@ export function JoinGroupScreen({ navigation }: ScreenProps<'JoinGroup'>) {
       />
       {preview ? (
         <>
-          <Section title="You're joining">
-            <Row title={preview.name} subtitle={`${preview.member_count} members · ${preview.base_currency}`} />
+          <Section title={t("You're joining")}>
+            <Row title={preview.name} subtitle={`${tn(preview.member_count, '{count} member', '{count} members')} · ${preview.base_currency}`} />
           </Section>
-          <Button label={`Join ${preview.name}`} busy={busy} onPress={join} />
+          <Button label={t('Join {name}', { name: preview.name })} busy={busy} onPress={join} />
         </>
       ) : (
-        <Button label="Check code" disabled={code.length < 16} busy={busy} onPress={check} />
+        <Button label={t('Check code')} disabled={code.length < 16} busy={busy} onPress={check} />
       )}
     </Screen>
   );

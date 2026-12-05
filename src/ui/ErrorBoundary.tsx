@@ -4,6 +4,7 @@ import React from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColors } from '../theme';
 import { ErrorState } from './components';
+import { t } from '../i18n';
 
 type State = { failed: boolean };
 
@@ -28,8 +29,8 @@ function Fallback({ onReset }: { onReset: () => void }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <ErrorState
-        title="Something went wrong"
-        message="This screen hit a problem. Your saved data and anything waiting to sync are safe on this phone."
+        title={t('Something went wrong')}
+        message={t('This screen hit a problem. Your saved data and anything waiting to sync are safe on this phone.')}
         onRetry={onReset}
       />
     </SafeAreaView>

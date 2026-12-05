@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
-import { voidExpense } from '../data/api';
+import React, { useEffect, useState } from 'react';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { receiptUrl, voidExpense } from '../data/api';
+import { categoryOf } from '../domain/categories';
 import { toAppError } from '../domain/errors';
 import { formatMoney, toMinor } from '../domain/money';
 import type { ScreenProps } from '../navigation/types';
@@ -8,11 +9,14 @@ import { useAuth } from '../state/auth';
 import { uuid } from '../state/ids';
 import { invalidate } from '../state/invalidate';
 import { useSync } from '../state/sync';
+import { Icon } from '../ui/Icon';
 import { Enter } from '../ui/Motion';
 import { useToast } from '../ui/Toast';
 import { Amount, Approx, Banner, Body, Button, ErrorState, Loading, Avatar, Row, Screen, Section, Tag } from '../ui/components';
-import { space, tabular, type, useColors } from '../theme';
+import { minTouch, radius, space, tabular, type, useColors } from '../theme';
 import { formatDay, nameMap, useGroup } from './groupData';
+import { showDialog } from '../ui/Dialog';
+import { t } from '../i18n';
 
 export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
   const { groupId, expenseId } = route.params;
@@ -26,16 +30,16 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
   const toast = useToast();
 
   if (loading && !data) {
-    return <Loading label="Loading expense" />;
+    return <Loading label={t('Loading expense')} />;
   }
   const e = data?.expenses.find(x => x.id === expenseId);
   if (!data || !e) {
     return (
       <ErrorState
-        title={data && !e ? 'Expense not available' : undefined}
-        message={data && !e ? "It may have been removed from this group." : error?.userMessage ?? 'This expense could not be loaded.'}
+        title={data && !e ? t('Expense not available') : undefined}
+        message={data && !e ? t('It may have been removed from this group.') : error?.userMessage ?? t('This expense could not be loaded.')}
         onRetry={refresh}
-        secondaryLabel="Go back"
+        secondaryLabel={t('Go back')}
         onSecondary={() => navigation.goBack()}
       />
     );
@@ -43,16 +47,16 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
   const nameOf = nameMap(data.members);
   const voided = !!e.deleted_at;
   const archived = !!data.group.archived_at;
-  const you = (id: string) => (id === userId ? ' (you)' : '');
+  const you = (id: string) => (id === userId ? ` (${t('you')})` : '');
 
   const confirmDelete = () =>
-    Alert.alert(
-      'Delete this expense?',
-      'It stays in the history, crossed out, and stops counting toward balances. Everyone in the group will see it was deleted.',
+    showDialog(
+      t('Delete this expense?'),
+      t('It stays in the history, crossed out, and stops counting toward balances. Everyone in the group will see it was deleted.'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('Cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('Delete'),
           style: 'destructive',
           onPress: async () => {
             setBusy(true);
@@ -62,7 +66,7 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
               invalidate(`group:${groupId}`);
               invalidate('groups');
               invalidate('activity');
-              toast('Expense deleted');
+              toast(t('Expense deleted'));
             } catch (err) {
               setActionError(toAppError(err).userMessage);
             } finally {
@@ -77,58 +81,114 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
     <Screen>
       {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
       {voided ? (
-        <Banner icon="trash" text={`Deleted on ${formatDay(e.deleted_at!)}${e.delete_reason ? `: ${e.delete_reason}` : ''}. Not counted in balances.`} />
+        <Banner icon="trash" text={`${t('Deleted on {date}', { date: formatDay(e.deleted_at!) })}${e.delete_reason ? `: ${e.delete_reason}` : ''}. ${t('Not counted in balances.')}`} />
       ) : null}
       <Enter style={{ gap: space.sm }}>
         <Text style={[type.title, { color: c.textPrimary }, voided && { textDecorationLine: 'line-through' }]}>{e.title}</Text>
         <Amount minor={toMinor(e.amount_minor)} currency={e.currency} struck={voided} style={type.largeTitle} />
         {voided ? null : <Approx minor={toMinor(e.amount_minor)} currency={e.currency} style={type.callout} />}
-        <Body secondary>
-          {formatDay(e.expense_date)}
-          {e.version > 1 ? ' · edited' : ''}
-        </Body>
+        <View style={styles.meta}>
+          <Icon name={categoryOf(e.category).icon} color={c.textSecondary} size={16} />
+          <Body secondary>
+            {t(categoryOf(e.category).label)} · {formatDay(e.expense_date)}
+            {e.version > 1 ? ` · ${t('edited')}` : ''}
+          </Body>
+        </View>
       </Enter>
 
       <Enter index={1}>
-        <Section title="Paid by">
+        <Section title={t('Paid by')}>
           <Row title={`${nameOf(e.paid_by)}${you(e.paid_by)}`} left={<Avatar userId={e.paid_by} name={nameOf(e.paid_by)} />} right={<Amount minor={toMinor(e.amount_minor)} currency={e.currency} />} />
         </Section>
       </Enter>
 
       <Enter index={2}>
-        <Section title="Split" footer={e.splits.some(s => s.user_id === e.paid_by) ? undefined : 'The payer is not part of this split.'}>
+        <Section title={t('Split')} footer={e.splits.some(s => s.user_id === e.paid_by) ? undefined : t('The payer is not part of this split.')}>
           {e.splits.map(s => (
             <Row
               key={s.user_id}
               title={`${nameOf(s.user_id)}${you(s.user_id)}`}
               left={<Avatar userId={s.user_id} name={nameOf(s.user_id)} />}
               right={<Text style={[type.body, tabular, { color: c.textPrimary }]}>{formatMoney(toMinor(s.share_minor), e.currency)}</Text>}
-              accessibilityLabel={`${nameOf(s.user_id)} owes ${formatMoney(toMinor(s.share_minor), e.currency)}`}
+              accessibilityLabel={t('{name} owes {amount}', { name: nameOf(s.user_id), amount: formatMoney(toMinor(s.share_minor), e.currency) })}
             />
           ))}
         </Section>
       </Enter>
 
       {e.notes ? (
-        <Section title="Notes">
+        <Section title={t('Notes')}>
           <Row title={e.notes} />
         </Section>
       ) : null}
 
+      {e.receipt_path ? (
+        <Section title={t('Receipt')}>
+          <Receipt path={e.receipt_path} />
+        </Section>
+      ) : null}
+
       <Section>
-        <Row title="Added by" right={<Text style={[type.callout, { color: c.textSecondary }]}>{nameOf(e.created_by)}{you(e.created_by)}</Text>} />
+        <Row title={t('Added by')} right={<Text style={[type.callout, { color: c.textSecondary }]}>{nameOf(e.created_by)}{you(e.created_by)}</Text>} />
         {e.updated_by ? (
-          <Row title="Last edited by" right={<Text style={[type.callout, { color: c.textSecondary }]}>{nameOf(e.updated_by)}{you(e.updated_by)}</Text>} />
+          <Row title={t('Last edited by')} right={<Text style={[type.callout, { color: c.textSecondary }]}>{nameOf(e.updated_by)}{you(e.updated_by)}</Text>} />
         ) : null}
       </Section>
 
       {!voided && !archived ? (
         <View style={{ gap: space.md }}>
-          {!online ? <Tag label="Editing and deleting need a connection" tone="muted" /> : null}
-          <Button label="Edit expense" kind="secondary" icon="edit" disabled={!online} onPress={() => navigation.navigate('ExpenseForm', { groupId, expenseId })} />
-          <Button label="Delete expense" kind="destructive" icon="trash" disabled={!online} busy={busy} onPress={confirmDelete} />
+          {!online ? <Tag label={t('Editing and deleting need a connection')} tone="muted" /> : null}
+          <Button label={t('Edit expense')} kind="secondary" icon="edit" disabled={!online} onPress={() => navigation.navigate('ExpenseForm', { groupId, expenseId })} />
+          <Button label={t('Delete expense')} kind="destructive" icon="trash" disabled={!online} busy={busy} onPress={confirmDelete} />
         </View>
       ) : null}
     </Screen>
   );
 }
+
+/** The receipt photo; tap to see it full screen. */
+function Receipt({ path }: { path: string }) {
+  const c = useColors();
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    receiptUrl(path).then(
+      u => live && (u ? setUrl(u) : setFailed(true)),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  if (failed) {
+    return <Row title={t("The receipt couldn't be loaded.")} />;
+  }
+  return (
+    <>
+      <Pressable onPress={() => url && setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={t('Receipt photo. Opens full screen.')}>
+        {url ? (
+          <Image source={{ uri: url }} style={styles.receipt} resizeMode="cover" />
+        ) : (
+          <View style={[styles.receipt, { backgroundColor: c.surfaceMuted }]} />
+        )}
+      </Pressable>
+      <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
+        <View style={styles.viewer}>
+          {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
+          <Pressable onPress={() => setOpen(false)} style={styles.close} accessibilityRole="button" accessibilityLabel={t('Close receipt')} hitSlop={8}>
+            <Icon name="close" color="#FFFFFF" size={24} />
+          </Pressable>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  receipt: { width: '100%', aspectRatio: 3 / 4, maxHeight: 420, borderRadius: radius.md },
+  viewer: { flex: 1, backgroundColor: '#000000' },
+  close: { position: 'absolute', top: 56, right: space.lg, width: minTouch, height: minTouch, borderRadius: minTouch / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF26' },
+});

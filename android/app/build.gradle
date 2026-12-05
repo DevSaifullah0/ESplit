@@ -93,15 +93,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // ESplit's own key. Its path and passwords live in ~/.gradle/gradle.properties,
+        // never in the repo. Google sign-in is registered against this key's SHA-1.
+        if (project.hasProperty('ESPLIT_STORE_FILE')) {
+            esplit {
+                storeFile file(ESPLIT_STORE_FILE)
+                storePassword ESPLIT_STORE_PASSWORD
+                keyAlias ESPLIT_KEY_ALIAS
+                keyPassword ESPLIT_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            signingConfig project.hasProperty('ESPLIT_STORE_FILE') ? signingConfigs.esplit : signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig project.hasProperty('ESPLIT_STORE_FILE') ? signingConfigs.esplit : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

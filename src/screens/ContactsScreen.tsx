@@ -22,6 +22,7 @@ import { Enter } from '../ui/Motion';
 import { PhoneForm } from '../ui/PhoneForm';
 import { radius, shadows, space, useColors } from '../theme';
 import { useGroup } from './groupData';
+import { t, tn } from '../i18n';
 
 type Person = ContactEntry & { match: ContactMatch | null };
 
@@ -108,11 +109,11 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
     }, [load]),
   );
 
-  const groupName = group.data?.group.name ?? 'our group';
+  const groupName = group.data?.group.name ?? t('our group');
   const message = (p: Person, code: string) =>
     p.match
-      ? `Join "${groupName}" on ESplit so we can split expenses. In ESplit, tap Join and enter this code:\n\n${code}`
-      : `I'm using ESplit to split expenses for "${groupName}". Install ESplit, then tap Join and enter this code:\n\n${code}`;
+      ? `${t('Join "{group}" on ESplit so we can split expenses. In ESplit, tap Join and enter this code:', { group: groupName })}\n\n${code}`
+      : `${t("I'm using ESplit to split expenses for \"{group}\". Install ESplit, then tap Join and enter this code:", { group: groupName })}\n\n${code}`;
 
   const send = async (p: Person) => {
     setBusyId(p.e164);
@@ -145,10 +146,13 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
       invalidate('groups');
       haptic.success();
       if (added.length === 0) {
-        toast('Already in the group');
+        toast(t('Already in the group'));
       } else {
-        const who = added.length === 1 && list.length === 1 ? list[0].match?.name ?? list[0].name : `${added.length} people`;
-        toast(`Added ${who} to ${groupName}`);
+        toast(
+          added.length === 1 && list.length === 1
+            ? t('Added {name} to {group}', { name: list[0].match?.name ?? list[0].name, group: groupName })
+            : tn(added.length, 'Added {count} person to {group}', 'Added {count} people to {group}', { group: groupName }),
+        );
       }
     } catch (e) {
       setActionError(toAppError(e).userMessage);
@@ -172,7 +176,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
       if (!token.current) {
         token.current = (await createInvite(groupId)).token;
       }
-      await Share.share({ message: `Join "${groupName}" on ESplit. Install ESplit, tap Join and enter this code:\n\n${token.current}` });
+      await Share.share({ message: `${t('Join "{group}" on ESplit. Install ESplit, tap Join and enter this code:', { group: groupName })}\n\n${token.current}` });
     } catch (e) {
       setActionError(toAppError(e).userMessage);
     }
@@ -199,23 +203,23 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
   const chosen = people.filter(p => selected.has(p.hash) && addable(p));
 
   if (phase === 'loading' || (group.loading && !group.data)) {
-    return <Loading label="Reading your contacts" />;
+    return <Loading label={t('Reading your contacts')} />;
   }
   if (phase === 'error') {
-    return <ErrorState message={loadError ?? 'Your contacts could not be loaded.'} onRetry={load} />;
+    return <ErrorState message={loadError ?? t('Your contacts could not be loaded.')} onRetry={load} />;
   }
   if (phase === 'denied') {
     return (
-      <EmptyState icon="users" title="Allow access to contacts" body="To find friends on ESplit. Contacts are never uploaded.">
-        <Button label="Open Settings" onPress={() => Linking.openSettings()} />
-        <Button label="Share invite code instead" kind="plain" icon="share" onPress={shareCode} />
+      <EmptyState icon="users" title={t('Allow access to contacts')} body={t('To find friends on ESplit. Contacts are never uploaded.')}>
+        <Button label={t('Open Settings')} onPress={() => Linking.openSettings()} />
+        <Button label={t('Share invite code instead')} kind="plain" icon="share" onPress={shareCode} />
       </EmptyState>
     );
   }
   if (phase === 'needPhone') {
     return (
       <Screen>
-        <EmptyState icon="person" title="Add your phone number" body="Lets friends find you. It's never shown to anyone." />
+        <EmptyState icon="person" title={t('Add your phone number')} body={t("Lets friends find you. It's never shown to anyone.")} />
         <PhoneForm initial={null} onSaved={() => load()} />
       </Screen>
     );
@@ -225,13 +229,13 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
   const memberRow = (p: Person, i: number) => {
     const m = p.match!;
     const subtitle = m.ambiguous
-      ? `${p.number} · used by more than one account, invite instead`
-      : `On ESplit as ${m.name} · ${p.number}`;
+      ? `${p.number} · ${t('used by more than one account, invite instead')}`
+      : `${t('On ESplit as {name}', { name: m.name ?? '' })} · ${p.number}`;
     if (m.in_group) {
       return (
         <Enter key={p.e164} index={i}>
-          <Row title={p.name} subtitle={subtitle} left={<Avatar userId={p.e164} name={p.name} />} right={<Tag label="In group" tone="muted" />}
-            accessibilityLabel={`${p.name}, on ESplit as ${m.name}, already in the group`} />
+          <Row title={p.name} subtitle={subtitle} left={<Avatar userId={p.e164} name={p.name} />} right={<Tag label={t('In group')} tone="muted" />}
+            accessibilityLabel={`${p.name}, ${t('On ESplit as {name}', { name: m.name ?? '' })}, ${t('already in the group')}`} />
         </Enter>
       );
     }
@@ -249,7 +253,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
             right={<Check on={on} color={c.link} />}
             onPress={() => toggle(p)}
             checked={on}
-            accessibilityLabel={`${p.name}, on ESplit as ${m.name}`}
+            accessibilityLabel={`${p.name}, ${t('On ESplit as {name}', { name: m.name ?? '' })}`}
           />
         </Enter>
       );
@@ -260,8 +264,8 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
           title={p.name}
           subtitle={subtitle}
           left={<Avatar userId={p.e164} name={p.name} />}
-          right={<Button compact label="Add" busy={adding} disabled={adding} onPress={() => add([p])} />}
-          accessibilityLabel={`${p.name}, on ESplit as ${m.name}`}
+          right={<Button compact label={t('Add')} busy={adding} disabled={adding} onPress={() => add([p])} />}
+          accessibilityLabel={`${p.name}, ${t('On ESplit as {name}', { name: m.name ?? '' })}`}
         />
       </Enter>
     );
@@ -280,14 +284,14 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
             <Button
               compact
               kind={done ? 'plain' : 'secondary'}
-              label={done ? 'Sent' : 'Invite'}
+              label={done ? t('Sent') : t('Invite')}
               icon={done ? 'check' : undefined}
               busy={busyId === p.e164}
               disabled={busyId !== null}
               onPress={() => send(p)}
             />
           }
-          accessibilityLabel={`${p.name}, ${p.match ? 'number used by more than one ESplit account' : 'not on ESplit yet'}`}
+          accessibilityLabel={`${p.name}, ${p.match ? t('number used by more than one ESplit account') : t('not on ESplit yet')}`}
         />
       </Enter>
     );
@@ -303,28 +307,28 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
     <View style={styles.flex}>
       <Screen contentStyle={chosen.length ? { paddingBottom: 120 + bottom } : undefined}>
         {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
-        <TextField label="Search contacts" icon="search" value={q} onChangeText={setQ} autoCorrect={false} />
+        <TextField label={t('Search contacts')} icon="search" value={q} onChangeText={setQ} autoCorrect={false} />
         {people.length === 0 ? (
-          <EmptyState icon="users" title="No contacts with phone numbers" body="Share the invite code instead.">
-            <Button label="Share invite code" icon="share" onPress={shareCode} />
+          <EmptyState icon="users" title={t('No contacts with phone numbers')} body={t('Share the invite code instead.')}>
+            <Button label={t('Share invite code')} icon="share" onPress={shareCode} />
           </EmptyState>
         ) : (
           <>
             <Section
-              title={`On ESplit · ${onEsplit.length}`}
-              action={multi ? (allChosen ? 'Clear' : 'Select all') : undefined}
+              title={`${t('On ESplit')} · ${onEsplit.length}`}
+              action={multi ? (allChosen ? t('Clear') : t('Select all')) : undefined}
               onAction={multi ? selectAll : undefined}
-              footer="Check the ESplit name is who you expect.">
-              {onEsplit.length ? onEsplit.map(memberRow) : [<Row key="none" title={q ? 'No matches' : 'None of your contacts yet'} />]}
+              footer={t('Check the ESplit name is who you expect.')}>
+              {onEsplit.length ? onEsplit.map(memberRow) : [<Row key="none" title={q ? t('No matches') : t('None of your contacts yet')} />]}
             </Section>
             <Section
-              title="Invite to ESplit"
-              footer={others.length > SHOWN ? `Showing ${SHOWN} of ${others.length}. Search to find someone.` : undefined}>
-              {others.length ? others.slice(0, SHOWN).map((p, i) => inviteRow(p, i)) : [<Row key="none" title="No matches" />]}
+              title={t('Invite to ESplit')}
+              footer={others.length > SHOWN ? t('Showing {shown} of {total}. Search to find someone.', { shown: SHOWN, total: others.length }) : undefined}>
+              {others.length ? others.slice(0, SHOWN).map((p, i) => inviteRow(p, i)) : [<Row key="none" title={t('No matches')} />]}
             </Section>
             <View style={{ gap: space.sm }}>
-              <Body secondary>Not in your contacts?</Body>
-              <Button label="Share invite code" kind="secondary" icon="share" onPress={shareCode} />
+              <Body secondary>{t('Not in your contacts?')}</Body>
+              <Button label={t('Share invite code')} kind="secondary" icon="share" onPress={shareCode} />
             </View>
           </>
         )}
@@ -332,7 +336,7 @@ export function ContactsScreen({ route }: ScreenProps<'Contacts'>) {
       {chosen.length ? (
         <View style={[styles.bar, shadows.md, { backgroundColor: c.surface, borderColor: c.border, shadowColor: c.shadow, paddingBottom: space.md + bottom }]}>
           <Button
-            label={`Add ${chosen.length === 1 ? chosen[0].match?.name ?? chosen[0].name : `${chosen.length} people`} to group`}
+            label={chosen.length === 1 ? t('Add {name} to group', { name: chosen[0].match?.name ?? chosen[0].name }) : t('Add {count} people to group', { count: chosen.length })}
             icon="plus"
             busy={adding}
             disabled={adding}

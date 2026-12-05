@@ -6,9 +6,8 @@ import { localDate } from '../state/ids';
 import { fonts, minTouch, radius, space, tabular, type, useColors } from '../theme';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
+import { monthName, monthShort, t, weekdayShort } from '../i18n/t';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function parts(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -17,8 +16,8 @@ function parts(iso: string) {
 
 function spoken(iso: string): string {
   const { y, m, d } = parts(iso);
-  const weekday = WEEKDAYS[(new Date(y, m, d).getDay() + 6) % 7];
-  return `${weekday}, ${d} ${MONTHS[m].slice(0, 3)} ${y}`;
+  const weekday = weekdayShort((new Date(y, m, d).getDay() + 6) % 7);
+  return `${weekday}, ${d} ${monthShort(m)} ${y}`;
 }
 
 /**
@@ -30,7 +29,7 @@ export function DateField({ value, onChange }: { value: string; onChange: (iso: 
   const today = localDate();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(() => parts(value || today));
-  const relative = value === today ? 'Today' : value === localDate(-1) ? 'Yesterday' : null;
+  const relative = value === today ? t('Today') : value === localDate(-1) ? t('Yesterday') : null;
 
   const toggle = () => {
     if (!open) {
@@ -39,17 +38,17 @@ export function DateField({ value, onChange }: { value: string; onChange: (iso: 
     setOpen(o => !o);
   };
   const step = (delta: number) => setShown(s => ({ ...s, m: (s.m + delta + 12) % 12, y: s.y + Math.floor((s.m + delta) / 12) }));
-  const t = parts(today);
-  const atCurrentMonth = shown.y === t.y && shown.m === t.m;
+  const now = parts(today);
+  const atCurrentMonth = shown.y === now.y && shown.m === now.m;
 
   return (
     <View style={styles.wrap}>
-      <Text style={[type.label, { color: c.textSecondary }]}>Date</Text>
+      <Text style={[type.label, { color: c.textSecondary }]}>{t('Date')}</Text>
       <Pressable
         onPress={toggle}
         accessibilityRole="button"
-        accessibilityLabel={`Date, ${spoken(value)}`}
-        accessibilityHint={open ? 'Closes the calendar' : 'Opens a calendar to pick the day'}
+        accessibilityLabel={`${t('Date')}, ${spoken(value)}`}
+        accessibilityHint={open ? t('Closes the calendar') : t('Opens a calendar to pick the day')}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [
           styles.field,
@@ -69,26 +68,26 @@ export function DateField({ value, onChange }: { value: string; onChange: (iso: 
       {open ? (
         <ReAnimated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.calendar, { backgroundColor: c.surface, borderColor: c.border }]}>
           <View style={styles.header}>
-            <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel="Previous month" style={styles.nav}>
+            <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel={t('Previous month')} style={styles.nav}>
               <Icon name="back" color={c.link} size={20} />
             </Pressable>
             <Text style={[type.headline, { color: c.textPrimary }]} accessibilityRole="header">
-              {MONTHS[shown.m]} {shown.y}
+              {monthName(shown.m)} {shown.y}
             </Text>
             <Pressable
               onPress={() => step(1)}
               disabled={atCurrentMonth}
               accessibilityRole="button"
-              accessibilityLabel="Next month"
+              accessibilityLabel={t('Next month')}
               accessibilityState={{ disabled: atCurrentMonth }}
               style={[styles.nav, atCurrentMonth && styles.off]}>
               <Icon name="chevron" color={c.link} size={20} />
             </Pressable>
           </View>
           <View style={styles.week}>
-            {WEEKDAYS.map(w => (
+            {[0, 1, 2, 3, 4, 5, 6].map(weekdayShort).map(w => (
               <Text key={w} style={[type.caption, styles.cell, styles.weekday, { color: c.textSecondary }]} accessibilityElementsHidden importantForAccessibility="no">
-                {w.slice(0, 2)}
+                {w}
               </Text>
             ))}
           </View>
@@ -111,7 +110,7 @@ export function DateField({ value, onChange }: { value: string; onChange: (iso: 
                       setOpen(false);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`${spoken(iso)}${isToday ? ', today' : ''}`}
+                    accessibilityLabel={`${spoken(iso)}${isToday ? `, ${t('today')}` : ''}`}
                     accessibilityState={{ selected: on, disabled: future }}
                     style={styles.cell}>
                     <View

@@ -11,7 +11,8 @@ export type RootStackParamList = {
   Forgot: undefined;
   Tabs: undefined;
   CreateGroup: { pickedCurrency?: string } | undefined;
-  JoinGroup: undefined;
+  /** `code` when opened from an invite link. */
+  JoinGroup: { code?: string } | undefined;
   Group: { groupId: string; name?: string };
   ExpenseForm: { groupId: string; expenseId?: string; draftId?: string };
   Expense: { groupId: string; expenseId: string };
@@ -30,6 +31,7 @@ export type RootStackParamList = {
   Notifications: undefined;
   /** Privacy Policy or Terms of Service; reachable signed in or out. */
   Legal: { doc: 'privacy' | 'terms' };
+  Language: undefined;
   /** Choose a group before adding an expense or recording a payment. */
   PickGroup: { action: 'expense' | 'settle' };
 };

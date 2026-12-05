@@ -3,6 +3,7 @@ import { fetchGroupBundle, GroupBundle, Member } from '../data/api';
 import { supabase } from '../data/supabase';
 import { invalidate } from '../state/invalidate';
 import { Resource, useResource } from '../state/useResource';
+import { monthShort, t } from '../i18n/t';
 
 /**
  * A group's data. Pass `expenseId` on screens about one expense: the bundle
@@ -35,8 +36,8 @@ export function useGroupRealtime(groupId: string) {
 }
 
 export function nameMap(members: Member[]): (id: string) => string {
-  const m = new Map(members.map(x => [x.user_id, x.profile?.display_name ?? 'Former member']));
-  return id => m.get(id) ?? 'Former member';
+  const m = new Map(members.map(x => [x.user_id, x.profile?.display_name ?? t('Former member')]));
+  return id => m.get(id) ?? t('Former member');
 }
 
 export function activeMembers(members: Member[]): Member[] {
@@ -48,6 +49,5 @@ export function activeMembers(members: Member[]): Member[] {
 /** "2026-12-03" -> "3 Dec 2026" without timezone shifts. */
 export function formatDay(isoDate: string): string {
   const [y, mo, d] = isoDate.slice(0, 10).split('-').map(Number);
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${d} ${months[mo - 1]} ${y}`;
+  return `${d} ${monthShort(mo - 1)} ${y}`;
 }

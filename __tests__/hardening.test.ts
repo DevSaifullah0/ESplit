@@ -74,6 +74,7 @@ describe('toAuthFailure', () => {
     expect(toAuthFailure({ code: 'email_not_confirmed' })).toEqual({
       message: 'Verify your email address to finish signing in.',
       unverified: true,
+      code: 'email_not_confirmed',
     });
     expect(toAuthFailure({ message: 'Email not confirmed' }).unverified).toBe(true);
   });

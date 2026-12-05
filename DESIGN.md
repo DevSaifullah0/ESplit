@@ -13,10 +13,11 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 ## Colour (`src/theme/colors.ts`)
 - Components read semantic tokens through `useColors()`. Hex values appear only in `colors.ts` and in the brand screens (Welcome, Splash).
 - There are two documented AA adjustments to the spec:
-  - Light `textSecondary` is `#66736C`.
+  - Light `textSecondary` is `#5E6B64` (4.5:1 even on the mint end of the backdrop).
   - Light `warning` is `#94600F`.
 - Filled buttons use `primaryFill`. In dark mode this is `#187653`, because white text on `#1E8E65` is only 4.1:1.
 - Champagne is an accent on dark surfaces only (the hero rule, the tagline). It is 3.5:1 on light backgrounds, so it is never used for text there.
+- **Backdrop.** Every screen sits on `Backdrop` (`src/ui/components.tsx`, applied once through the navigators' `screenLayout`). In light mode it is a soft vertical wash from cream `#FCF7EA` (top; also the light `background`, so headers and sheets meet it seamlessly) into mint `#EDF7F0` (bottom). Cards stay white on it. In dark mode it is solid midnight. Screen containers stay transparent so the wash shows through.
 - Direction is never shown by colour alone: "You owe", "You're owed" and "Settled up" are always written out.
 
 ## Theme
@@ -53,10 +54,13 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 - **States:** `Tag`, `Banner`, `EmptyState` (shows the coin or an icon), `Skeleton`, `Loading`, `ErrorState`.
 - **Sign in / Sign up (`AuthEntry` in `src/ui/AuthKit.tsx`):** the way into the app continues the Welcome screen: a deep-emerald brand panel (hero gradient ending on deep emerald, mint glow, coin, white title and subtitle, light status bar) in both themes, with the form on a sheet (theme background, 28 pt top corners) rising 28 pt over it. The sheet opens with Sign in / Create account tabs (the selected tab is always the lighter surface). Verify and Reset keep `AuthScaffold`. Create account ends with `AgreeTerms`: a required checkbox ("I agree to the Terms of Service and Privacy Policy", both names open the documents); submitting without it turns the box red and says why.
 - **Auth (`src/ui/AuthKit.tsx`):** `AuthScaffold` (soft mint wash from the top corner, round back button, split coin or a message badge, 32pt title, staggered entrance, footer switch link), `CodeInput` (six cells over one real input, so paste and one-time-code autofill still work; auto-submits on the sixth digit; red cells and a shake on a rejected code), `PasswordChecks` (requirements that tick off live), `SwitchLink`, `InlineAction`. Auth screens hide the native header.
+- **Dialogs (`src/ui/Dialog.tsx`):** every confirmation and notice uses `showDialog` (same arguments as `Alert.alert`), never the system alert, so it follows the app theme. A centred card (elevated surface, 24 pt corners, hairline border, large shadow) over the overlay colour springs in with a small zoom. Title in `title2`, message in `callout` secondary. Buttons are filled, 48 pt: Cancel on muted surface, a normal action on `primaryFill`, a destructive one on `danger` (with a warning haptic when the dialog opens). Two short buttons sit side by side with Cancel on the left; more stack with Cancel last. Back and tapping outside choose Cancel. Ask only before something destructive or hard to undo, or when a choice is needed; never to confirm a routine save. The iOS photo pickers keep the native action sheet; Android shows the choices in this dialog.
+- **Google (`GoogleButton`):** "Continue with Google" on the Welcome sheet, on the surface colour with Google's four-colour G as their branding asks, shown only in builds with Google sign-in set up; a footnote under it links the Terms and Privacy Policy.
 - **Fields:** `TextField` takes an optional leading `icon`, and a soft emerald halo eases in around the focused field.
 - **Navigation:** `FloatingTabBar` (`src/ui/TabBar.tsx`) has four destinations plus a raised Add button. Add opens `PickGroup`, which goes straight to the form when you have only one group. The active destination sits on a 44 pt circle of the link colour at 14% opacity (deep emerald in light, mint in dark), which slides between tabs; Add never gets it.
 
 ## Charts (Insights)
+- Insights opens with "You'll get" and "You owe": one row per person, group and currency, from the same suggested transfers Settle up uses (green and red amounts, with the section title saying the direction in words); a row opens Settle up prefilled. Then it answers "where did my money go?" in four blocks: a hero with this month's spending and one comparison with last month, the month-by-month chart (with the average line), "Where it went" by group, and the three biggest expenses. Paid-vs-share and the highlight tiles were removed: balances belong to Home and groups, and the tiles were trivia.
 - Charts use one hue (`chart[0]`), with every value also written as text, and a tappable bar that shows its value.
 - The champagne and emerald pair fails colour-vision checks: ΔE 4.0 (deutan) in dark mode, measured with the dataviz palette validator. So the categories in `chart[]` are not used to tell series apart.
 - Currencies are never combined or converted. There is one currency filter, and a range filter of 3, 6 or 12 months.
@@ -75,6 +79,13 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 ## Copy
 - Say it once, short. Section footers and empty-state bodies appear only when they prevent a mistake or explain something the screen can't show (the payer left, codes expire, ESplit never moves money, settle up before deleting). Everything else goes.
 - An empty state may be a title alone.
+
+## Language (`src/i18n/`)
+- English is the source. Every UI string goes through `t('English text', {vars})`, `tn(count, one, other)` for plurals, or `tk()` for strings that are translated later. The English text is the key.
+- 30 languages are listed in `LANGUAGES`. Each locale in `src/i18n/locales/` loads only when it is chosen, and any missing key falls back to English. Arabic, Urdu and Persian switch the layout to right-to-left, which takes effect after a restart.
+- Keep `{placeholders}` and `[link]` brackets exactly as in English. User-entered names, groups and amounts are never translated.
+- After you add or change a string, run `node scripts/i18n-keys.js --check` (`-v` lists the gaps) and translate any missing keys.
+- Legal documents stay in English, and the Legal screen says so.
 
 ## Legal
 - The Privacy Policy and Terms of Service live in `src/legal/documents.ts`, shown by `LegalScreen` (Settings → Legal, and from sign-up, before signing in) and written to `site/` by `npm run legal`; GitHub Pages publishes `site/` (with the account deletion page) at https://devsaifullah0.github.io/ESplit/. Change the text there, then bump the effective date.

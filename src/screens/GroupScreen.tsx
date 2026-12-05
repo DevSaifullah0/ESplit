@@ -1,8 +1,10 @@
-import React, { useLayoutEffect, useMemo } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import { Pressable, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import { fetchGroupExpenses } from '../data/api';
+import { categoryOf } from '../domain/categories';
 import { formatMoney, toMinor } from '../domain/money';
 import { myPosition, type MyPosition } from '../domain/split';
+import { groupSummaryText } from '../domain/summary';
 import type { ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { useRateNote } from '../state/fx';
@@ -16,10 +18,11 @@ import {
   LoadMore, RailLegend, Row, Screen, Section, Tag, toneColor,
 } from '../ui/components';
 import { SyncBanner } from '../ui/SyncBanner';
-import { fonts, minTouch, space, tabular, type, useColors } from '../theme';
+import { fonts, minTouch, radius, space, tabular, type, useColors } from '../theme';
 import { formatDay, nameMap, useGroup, useGroupRealtime } from './groupData';
+import { t, tn } from '../i18n';
 
-function HeaderButton({ icon, label, onPress }: { icon: 'users' | 'settings'; label: string; onPress: () => void }) {
+function HeaderButton({ icon, label, onPress }: { icon: 'users' | 'settings' | 'share'; label: string; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={styles.headerBtn}>
@@ -35,14 +38,17 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const { items } = useSync();
   const { data, error, loading, refreshing, refresh } = useGroup(groupId);
   useGroupRealtime(groupId);
+  // The header is set once per name; it calls the latest summary through this ref.
+  const shareSummary = useRef(() => {});
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: data?.group.name ?? route.params.name ?? 'Group',
+      title: data?.group.name ?? route.params.name ?? t('Group'),
       headerRight: () => (
         <View style={{ flexDirection: 'row' }}>
-          <HeaderButton icon="users" label="Members" onPress={() => navigation.navigate('Members', { groupId })} />
-          <HeaderButton icon="settings" label="Group settings" onPress={() => navigation.navigate('GroupSettings', { groupId })} />
+          <HeaderButton icon="share" label={t('Share summary')} onPress={() => shareSummary.current()} />
+          <HeaderButton icon="users" label={t('Members')} onPress={() => navigation.navigate('Members', { groupId })} />
+          <HeaderButton icon="settings" label={t('Group settings')} onPress={() => navigation.navigate('GroupSettings', { groupId })} />
         </View>
       ),
     });
@@ -69,6 +75,13 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     const spent = amounts.filter(e => e.currency === cur).reduce((a, e) => a + toMinor(e.amount_minor), 0n);
     return { nameOf, cur, rails, maxAbs, myNet, mine, pending, spent };
   }, [data, items, userId, groupId]);
+  shareSummary.current = () => {
+    if (!data || !view) {
+      return;
+    }
+    const nets = data.balances.filter(b => b.currency === view.cur).map(b => ({ user_id: b.user_id, net_minor: toMinor(b.net_minor) }));
+    Share.share({ message: groupSummaryText(data.group.name, view.cur, view.spent, nets, view.nameOf) }).catch(() => {});
+  };
   const rateNote = useRateNote(data?.group.base_currency ?? '');
   const pager = usePager(
     data?.expenses ?? null,
@@ -81,15 +94,15 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   );
 
   if (loading && !data) {
-    return <Loading label="Loading group" />;
+    return <Loading label={t('Loading group')} />;
   }
   if (!data || !view) {
     return (
       <ErrorState
-        title={error?.code === 'NOT_FOUND' ? 'Group not available' : undefined}
-        message={error?.code === 'NOT_FOUND' ? "It may have been removed, or you're no longer a member." : error?.userMessage ?? 'This group could not be loaded.'}
+        title={error?.code === 'NOT_FOUND' ? t('Group not available') : undefined}
+        message={error?.code === 'NOT_FOUND' ? t("It may have been removed, or you're no longer a member.") : error?.userMessage ?? t('This group could not be loaded.')}
         onRetry={refresh}
-        secondaryLabel="Go back"
+        secondaryLabel={t('Go back')}
         onSecondary={() => navigation.goBack()}
       />
     );
@@ -101,6 +114,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const pendingExpenses = view.pending.filter(i => i.operation === 'create_expense');
   const pendingPayments = view.pending.filter(i => i.operation === 'record_settlement');
   const activeCount = data.members.filter(m => m.status === 'active').length;
+  const amAdmin = data.members.some(m => m.user_id === userId && m.status === 'active' && m.role === 'admin');
 
   return (
     <Screen
@@ -108,14 +122,20 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       onScroll={pager.onScroll}
       scrollEventThrottle={200}>
       <SyncBanner groupId={groupId} />
-      {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
-      {archived ? <Banner icon="alert" text="Archived. Read only." /> : null}
+      {error ? <Banner icon="offline" text={`${error.userMessage} ${t('Showing saved data.')}`} /> : null}
+      {archived ? (
+        amAdmin ? (
+          <Banner icon="alert" text={t('Archived. Read only.')} action={t('Unarchive')} onAction={() => navigation.navigate('GroupSettings', { groupId })} />
+        ) : (
+          <Banner icon="alert" text={t('Archived. Read only.')} />
+        )
+      ) : null}
 
       <Enter>
         <GradientCard>
-          <View accessible accessibilityRole="summary" accessibilityLabel={`${view.mine.text}. ${activeCount} ${activeCount === 1 ? 'member' : 'members'}. ${formatMoney(view.spent, view.cur)} spent in total.`}>
+          <View accessible accessibilityRole="summary" accessibilityLabel={`${view.mine.text}. ${tn(activeCount, '{count} member', '{count} members')}. ${t('{amount} spent in total.', { amount: formatMoney(view.spent, view.cur) })}`}>
             <View style={styles.heroTop}>
-              <Text style={[type.label, styles.flex, { color: c.onHeroSecondary }]}>Your position</Text>
+              <Text style={[type.label, styles.flex, { color: c.onHeroSecondary }]}>{t('Your position')}</Text>
               <GroupAvatar group={group} size={40} />
             </View>
             <Text style={[styles.heroText, { color: c.onHero }]} numberOfLines={2} adjustsFontSizeToFit>
@@ -136,7 +156,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
                 {activeCount} {activeCount === 1 ? 'member' : 'members'}
               </Text>
               <View style={styles.spent}>
-                <Text style={[type.caption, { color: c.onHeroSecondary }]}>Total spent</Text>
+                <Text style={[type.caption, { color: c.onHeroSecondary }]}>{t('Total spent')}</Text>
                 <Text style={[type.headline, tabular, { color: c.onHero }]}>{formatMoney(view.spent, view.cur)}</Text>
                 {view.spent !== 0n ? <Approx minor={view.spent} currency={view.cur} color={c.onHeroSecondary} /> : null}
               </View>
@@ -148,26 +168,26 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       {!archived ? (
         <Enter index={1} style={styles.actions}>
           <View style={{ flex: 1 }}>
-            <Button label="Add expense" icon="plus" onPress={() => navigation.navigate('ExpenseForm', { groupId })} />
+            <Button label={t('Add expense')} icon="plus" onPress={() => navigation.navigate('ExpenseForm', { groupId })} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label="Settle up" kind="secondary" icon="swap" onPress={() => navigation.navigate('SettleUp', { groupId })} />
+            <Button label={t('Settle up')} kind="secondary" icon="swap" onPress={() => navigation.navigate('SettleUp', { groupId })} />
           </View>
         </Enter>
       ) : null}
 
       <Enter index={2}>
         <Section
-          title="Balances"
+          title={t('Balances')}
           footer={[
-            pendingPayments.length ? `${pendingPayments.length === 1 ? '1 recorded payment is' : `${pendingPayments.length} recorded payments are`} waiting to sync, not counted yet.` : null,
+            pendingPayments.length ? tn(pendingPayments.length, '1 recorded payment is waiting to sync, not counted yet.', '{count} recorded payments are waiting to sync, not counted yet.') : null,
             rateNote,
           ].filter(Boolean).join(' ') || undefined}>
           {view.rails.map(r => (
             <BalanceRail
               key={r.m.user_id}
               userId={r.m.user_id}
-              name={r.m.profile?.display_name ?? 'Former member'}
+              name={r.m.profile?.display_name ?? t('Former member')}
               net={r.net}
               maxAbs={view.maxAbs}
               currency={view.cur}
@@ -177,8 +197,8 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           ))}
           <RailLegend />
           <Row
-            title="Settlement history"
-            subtitle={settlements.length ? `${settlements.length} recorded` : 'None yet'}
+            title={t('Settlement history')}
+            subtitle={settlements.length ? t('{count} recorded', { count: settlements.length }) : t('None yet')}
             onPress={() => navigation.navigate('Settlements', { groupId })}
             chevron
           />
@@ -187,27 +207,27 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
 
       {expenses.length === 0 && pendingExpenses.length === 0 ? (
         activeCount < 2 ? (
-          <EmptyState title="Invite your group" body="Add people to start splitting.">
-            <Button label="Invite members" icon="users" onPress={() => navigation.navigate('Members', { groupId })} />
+          <EmptyState title={t('Invite your group')} body={t('Add people to start splitting.')}>
+            <Button label={t('Invite members')} icon="users" onPress={() => navigation.navigate('Members', { groupId })} />
           </EmptyState>
         ) : (
-          <EmptyState title="No expenses yet" />
+          <EmptyState title={t('No expenses yet')} />
         )
       ) : (
-        <Section title="Expenses">
+        <Section title={t('Expenses')}>
           {pendingExpenses.map(i =>
             i.operation === 'create_expense' ? (
               <Row
                 key={i.id}
                 title={i.payload.title}
-                subtitle={`Paid by ${view.nameOf(i.payload.paid_by)} · ${formatDay(i.payload.expense_date)}`}
+                subtitle={`${t('Paid by {name}', { name: view.nameOf(i.payload.paid_by) })} · ${formatDay(i.payload.expense_date)}`}
                 left={<Avatar userId={i.payload.paid_by} name={view.nameOf(i.payload.paid_by)} />}
                 onPress={() => navigation.navigate('SyncQueue')}
-                accessibilityHint="Opens the sync queue"
+                accessibilityHint={t('Opens the sync queue')}
                 right={
                   <View style={styles.amountCol}>
                     <Amount minor={toMinor(i.payload.amount_minor)} currency={i.payload.currency} />
-                    {i.status === 'failed' ? <Tag label="Couldn't save" tone="failed" /> : <Tag label="Waiting to sync" tone="pending" />}
+                    {i.status === 'failed' ? <Tag label={t("Couldn't save")} tone="failed" /> : <Tag label={t('Waiting to sync')} tone="pending" />}
                   </View>
                 }
               />
@@ -225,10 +245,18 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
                 <Row
                   title={e.title}
                   titleStyle={voided ? styles.struck : undefined}
-                  subtitle={`Paid by ${payer} · ${formatDay(e.expense_date)}`}
-                  left={<Avatar userId={e.paid_by} name={payer} departed={voided} />}
+                  subtitle={`${t('Paid by {name}', { name: payer })} · ${formatDay(e.expense_date)}`}
+                  left={
+                    e.category ? (
+                      <View style={[styles.categoryTile, { backgroundColor: c.surfaceMuted }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <Icon name={categoryOf(e.category).icon} color={voided ? c.textSecondary : c.link} size={20} />
+                      </View>
+                    ) : (
+                      <Avatar userId={e.paid_by} name={payer} departed={voided} />
+                    )
+                  }
                   onPress={() => navigation.navigate('Expense', { groupId, expenseId: e.id })}
-                  accessibilityLabel={`${e.title}${voided ? ', deleted' : ''}. ${payer} paid ${formatMoney(toMinor(e.amount_minor), e.currency)}.${pos ? ` ${pos.text}.` : ''} ${formatDay(e.expense_date)}`}
+                  accessibilityLabel={`${e.title}${voided ? `, ${t('deleted')}` : ''}. ${t('{name} paid {amount}.', { name: payer, amount: formatMoney(toMinor(e.amount_minor), e.currency) })}${pos ? ` ${pos.text}.` : ''} ${formatDay(e.expense_date)}`}
                   right={
                     <View style={styles.amountCol}>
                       <Amount minor={toMinor(e.amount_minor)} currency={e.currency} struck={voided} />
@@ -238,7 +266,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
                         </Text>
                       ) : null}
                       {voided ? null : <Approx minor={toMinor(e.amount_minor)} currency={e.currency} />}
-                      {voided ? <Tag label="Deleted" tone="muted" /> : null}
+                      {voided ? <Tag label={t('Deleted')} tone="muted" /> : null}
                     </View>
                   }
                 />
@@ -247,7 +275,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           })}
         </Section>
       )}
-      {expenses.length ? <LoadMore {...pager} label="expenses" /> : null}
+      {expenses.length ? <LoadMore {...pager} label={t('expenses')} /> : null}
     </Screen>
   );
 }
@@ -256,17 +284,18 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
 function positionText(p: MyPosition, currency: string): { text: string; tone: 'owe' | 'owed' | 'zero' } {
   switch (p.kind) {
     case 'lent':
-      return { text: `You lent ${formatMoney(p.minor, currency)}`, tone: 'owed' };
+      return { text: t('You lent {amount}', { amount: formatMoney(p.minor, currency) }), tone: 'owed' };
     case 'borrowed':
-      return { text: `You borrowed ${formatMoney(p.minor, currency)}`, tone: 'owe' };
+      return { text: t('You borrowed {amount}', { amount: formatMoney(p.minor, currency) }), tone: 'owe' };
     case 'paidOwn':
-      return { text: 'Only your share', tone: 'zero' };
+      return { text: t('Only your share'), tone: 'zero' };
     case 'none':
-      return { text: 'Not involved', tone: 'zero' };
+      return { text: t('Not involved'), tone: 'zero' };
   }
 }
 
 const styles = StyleSheet.create({
+  categoryTile: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   actions: { flexDirection: 'row', gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },

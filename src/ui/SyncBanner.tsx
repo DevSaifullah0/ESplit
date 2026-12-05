@@ -4,6 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { useSync } from '../state/sync';
 import { Banner } from './components';
+import { t, tn } from '../i18n';
 
 /** Never hides sync state: offline, waiting and failed items are always surfaced. */
 export function SyncBanner({ groupId }: { groupId?: string }) {
@@ -19,8 +20,8 @@ export function SyncBanner({ groupId }: { groupId?: string }) {
       <Banner
         icon="alert"
         tone="error"
-        text={`${failed} ${failed === 1 ? 'entry' : 'entries'} couldn't be saved. Nothing was lost.`}
-        action="Review"
+        text={tn(failed, "{count} entry couldn't be saved. Nothing was lost.", "{count} entries couldn't be saved. Nothing was lost.")}
+        action={t('Review')}
         onAction={open}
       />
     );
@@ -29,14 +30,14 @@ export function SyncBanner({ groupId }: { groupId?: string }) {
     return (
       <Banner
         icon="offline"
-        text={pending > 0 ? `You're offline. ${pending} waiting to sync.` : "You're offline. Showing saved data."}
-        action={pending > 0 ? 'View' : undefined}
+        text={pending > 0 ? t("You're offline. {count} waiting to sync.", { count: pending }) : t("You're offline. Showing saved data.")}
+        action={pending > 0 ? t('View') : undefined}
         onAction={open}
       />
     );
   }
   if (pending > 0) {
-    return <Banner icon="retry" text={`Syncing ${pending} ${pending === 1 ? 'entry' : 'entries'}…`} action="View" onAction={open} />;
+    return <Banner icon="retry" text={tn(pending, 'Syncing {count} entry…', 'Syncing {count} entries…')} action={t('View')} onAction={open} />;
   }
   return null;
 }

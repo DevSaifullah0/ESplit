@@ -4,7 +4,9 @@ import { join } from 'path';
 import { CURRENCIES, currencySymbol, getCurrency } from '../src/domain/currencies';
 import { formatMinor, formatMoney, MAX_MINOR, minorToInput, parseAmount, toMinor } from '../src/domain/money';
 import { checkCustomSplit, equalSplit, myPosition } from '../src/domain/split';
-import { applySettlement, suggestTransfers } from '../src/domain/settle';
+import { applySettlement, myTransfers, suggestTransfers } from '../src/domain/settle';
+import { groupSummaryText, reminderText } from '../src/domain/summary';
+import { inviteCodeFromUrl, inviteLink } from '../src/domain/invite';
 import { AppError, toAppError } from '../src/domain/errors';
 import { monthGrid } from '../src/domain/calendar';
 
@@ -233,5 +235,65 @@ describe('monthGrid', () => {
   });
   it('handles a leap-year February', () => {
     expect(monthGrid(2028, 1).flat().filter(Boolean).pop()).toBe('2028-02-29');
+  });
+});
+
+describe('myTransfers', () => {
+  it('keeps only my side of each group and currency, biggest first', () => {
+    const rows = myTransfers(
+      [
+        {
+          groupId: 'g1',
+          balances: [
+            { user_id: 'me', currency: 'PKR', net_minor: 5000n },
+            { user_id: 'ali', currency: 'PKR', net_minor: -3000n },
+            { user_id: 'sara', currency: 'PKR', net_minor: -2000n },
+            { user_id: 'me', currency: 'USD', net_minor: -700n },
+            { user_id: 'sara', currency: 'USD', net_minor: 700n },
+          ],
+        },
+        { groupId: 'g2', balances: [{ user_id: 'ali', currency: 'PKR', net_minor: 100n }, { user_id: 'sara', currency: 'PKR', net_minor: -100n }] },
+      ],
+      'me',
+    );
+    expect(rows).toEqual([
+      { groupId: 'g1', userId: 'ali', currency: 'PKR', amount_minor: 3000n, direction: 'in' },
+      { groupId: 'g1', userId: 'sara', currency: 'PKR', amount_minor: 2000n, direction: 'in' },
+      { groupId: 'g1', userId: 'sara', currency: 'USD', amount_minor: 700n, direction: 'out' },
+    ]);
+  });
+});
+
+describe('share texts', () => {
+  it('writes a reminder with the first name, amount and group', () => {
+    expect(reminderText('Ali Khan', 300000n, 'PKR', 'Dosti')).toBe('Hi Ali, a quick reminder from ESplit: you owe me Rs 3,000.00 for "Dosti". Thanks!');
+  });
+  it('summarises balances and the transfers that settle them', () => {
+    const names: Record<string, string> = { a: 'Ali', b: 'Sara', c: 'Zain' };
+    const text = groupSummaryText('Trip', 'PKR', 900000n, [
+      { user_id: 'a', net_minor: 500000n },
+      { user_id: 'b', net_minor: -300000n },
+      { user_id: 'c', net_minor: -200000n },
+    ], (id: string) => names[id]);
+    expect(text).toBe(
+      'Trip on ESplit\nTotal spent: Rs 9,000.00\n\nAli: gets back Rs 5,000.00\nZain: owes Rs 2,000.00\nSara: owes Rs 3,000.00\n\nTo settle up:\nSara pays Ali Rs 3,000.00\nZain pays Ali Rs 2,000.00',
+    );
+  });
+  it('says when everyone is settled', () => {
+    expect(groupSummaryText('Trip', 'PKR', 0n, [{ user_id: 'a', net_minor: 0n }], () => 'Ali')).toMatch(/Everyone is settled up\.$/);
+  });
+});
+
+describe('invite links', () => {
+  const code = 'ab'.repeat(32);
+  it('reads the code from the app scheme and the invite page', () => {
+    expect(inviteCodeFromUrl(`esplit://join/${code}`)).toBe(code);
+    expect(inviteCodeFromUrl(`esplit://join?code=${code}`)).toBe(code);
+    expect(inviteCodeFromUrl(inviteLink(code))).toBe(code);
+    expect(inviteCodeFromUrl(`https://devsaifullah0.github.io/ESplit/join/?utm=x&code=${code.toUpperCase()}`)).toBe(code);
+  });
+  it('ignores anything else', () => {
+    expect(inviteCodeFromUrl('esplit://join/short')).toBeNull();
+    expect(inviteCodeFromUrl(`https://evil.example/ESplit/join/?code=${code}`)).toBeNull();
   });
 });

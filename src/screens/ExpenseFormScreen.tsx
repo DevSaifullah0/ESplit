@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { updateExpense } from '../data/api';
+import { ActionSheetIOS, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { receiptUrl, updateExpense, uploadReceipt } from '../data/api';
+import { CATEGORIES, CategoryId, guessCategory } from '../domain/categories';
 import { currencySymbol, getCurrency } from '../domain/currencies';
 import { toAppError } from '../domain/errors';
 import { amountProblem, formatMoney, minorToInput, parseAmount, toMinor } from '../domain/money';
@@ -14,15 +15,18 @@ import { invalidate } from '../state/invalidate';
 import { useSync } from '../state/sync';
 import type { ExpensePayload } from '../sync/outbox';
 import { haptic } from '../ui/haptics';
+import { pickPhoto } from '../ui/pickPhoto';
 import { DateField } from '../ui/DateField';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
 import { useToast } from '../ui/Toast';
 import {
-  Banner, Body, Button, Check, ErrorState, Loading, Avatar, Section, Segmented, TextField,
+  Banner, Body, Button, Check, Chips, ErrorState, Loading, Avatar, Section, Segmented, TextField,
 } from '../ui/components';
 import { durations, fonts, minTouch, radius, space, tabular, type, useColors } from '../theme';
 import { activeMembers, useGroup } from './groupData';
+import { showDialog } from '../ui/Dialog';
+import { t } from '../i18n';
 
 type Mode = 'equal' | 'exact';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,6 +51,10 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
   const [paidBy, setPaidBy] = useState<string | null>(null);
   const [date, setDate] = useState(localDate());
   const [notes, setNotes] = useState('');
+  const [category, setCategory] = useState<CategoryId | null>(null);
+  // Once the person picks a category, stop guessing it from the title.
+  const [categoryPicked, setCategoryPicked] = useState(false);
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('equal');
   const [included, setIncluded] = useState<Set<string>>(new Set());
   const [exact, setExact] = useState<Record<string, string>>({});
@@ -70,8 +78,11 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
       return;
     }
     const exp = getCurrency(data.group.base_currency).exponent;
-    const fill = (p: { title: string; notes: string | null; amount: bigint; paid_by: string; date: string; splits: Share[] }) => {
+    const fill = (p: { title: string; notes: string | null; amount: bigint; paid_by: string; date: string; splits: Share[]; category?: string | null; receipt_path?: string | null }) => {
       setTitle(p.title);
+      setCategory((CATEGORIES.find(k => k.id === p.category)?.id as CategoryId | undefined) ?? null);
+      setCategoryPicked(!!p.category);
+      setReceiptPath(p.receipt_path ?? null);
       setNotes(p.notes ?? '');
       setAmountText(minorToInput(p.amount, exp));
       setPaidBy(p.paid_by);
@@ -94,6 +105,8 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         paid_by: e.paid_by,
         date: e.expense_date,
         splits: e.splits.map(s => ({ user_id: s.user_id, share_minor: toMinor(s.share_minor) })),
+        category: e.category,
+        receipt_path: e.receipt_path,
       });
     } else if (draft && draft.operation === 'create_expense') {
       const p = draft.payload;
@@ -104,6 +117,8 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         paid_by: p.paid_by,
         date: p.expense_date,
         splits: p.splits.map(s => ({ user_id: s.user_id, share_minor: BigInt(s.share_minor) })),
+        category: p.category,
+        receipt_path: p.receipt_path,
       });
     } else {
       const ids = activeMembers(data.members).map(m => m.user_id);
@@ -117,13 +132,13 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
   const amountError = amountProblem(amountText, exponent);
 
   // Unsaved-changes guard: compare against the form as it was first filled in.
-  const formState = JSON.stringify([title, amountText, paidBy, date, notes, mode, [...included].sort(), exact]);
+  const formState = JSON.stringify([title, amountText, paidBy, date, notes, mode, [...included].sort(), exact, category, receiptPath]);
   useEffect(() => {
     if (initialised && snapshot === null) {
       setSnapshot(formState);
     }
   }, [initialised, snapshot, formState]);
-  const leave = useUnsavedChanges(snapshot !== null && formState !== snapshot, expenseId ? "Your edits to this expense haven't been saved." : "This expense hasn't been saved.");
+  const leave = useUnsavedChanges(snapshot !== null && formState !== snapshot, expenseId ? t("Your edits to this expense haven't been saved.") : t("This expense hasn't been saved."));
 
   // Split preview, recomputed on every change.
   const split = useMemo(() => {
@@ -134,18 +149,18 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
       const ids = [...included];
       return ids.length
         ? { shares: equalSplit(amount, ids), problem: null }
-        : { shares: [], problem: 'Choose at least one person to split with.' };
+        : { shares: [], problem: t('Choose at least one person to split with.') };
     }
     const shares: Share[] = [];
     for (const m of members) {
-      const t = exact[m.user_id]?.trim();
-      if (!t) {
+      const raw = exact[m.user_id]?.trim();
+      if (!raw) {
         continue;
       }
-      const v = parseAmount(t, exponent);
+      const v = parseAmount(raw, exponent);
       if (v === null) {
-        const why = amountProblem(t, exponent) ?? 'Check the amount.';
-        return { shares: [], problem: `${m.profile?.display_name ?? 'A member'}'s amount: ${why}` };
+        const why = amountProblem(raw, exponent) ?? t('Check the amount.');
+        return { shares: [], problem: t("{name}'s amount: {problem}", { name: m.profile?.display_name ?? t('A member'), problem: why }) };
       }
       shares.push({ user_id: m.user_id, share_minor: v });
     }
@@ -157,12 +172,12 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
       const d = check.difference;
       return {
         shares,
-        problem: d > 0n ? `${formatMoney(d, currency)} left to assign.` : `Over by ${formatMoney(-d, currency)}.`,
+        problem: d > 0n ? t('{amount} left to assign.', { amount: formatMoney(d, currency) }) : t('Over by {amount}.', { amount: formatMoney(-d, currency) }),
       };
     }
     return {
       shares,
-      problem: check.reason === 'NEGATIVE' ? "Amounts can't be negative." : 'Enter at least one person\'s amount.',
+      problem: check.reason === 'NEGATIVE' ? t("Amounts can't be negative.") : t("Enter at least one person's amount."),
     };
   }, [amount, mode, included, exact, members, exponent, currency]);
 
@@ -171,17 +186,17 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
   const canSave = titleOk && !!amount && amount > 0n && !!paidBy && dateOk && !split.problem && split.shares.length > 0 && !busy;
   // The first thing still stopping the save, said plainly under the button.
   const missing = !amountText.trim()
-    ? 'Enter the amount.'
+    ? t('Enter the amount.')
     : amountError
-      ? 'Fix the amount.'
+      ? t('Fix the amount.')
       : !titleOk
-        ? 'Add what it was for.'
+        ? t('Add what it was for.')
         : !paidBy
-          ? 'Choose who paid.'
+          ? t('Choose who paid.')
           : !dateOk
-            ? 'Fix the date.'
+            ? t('Fix the date.')
             : split.problem
-              ? 'Fix the split.'
+              ? t('Fix the split.')
               : null;
 
   const save = async () => {
@@ -197,13 +212,13 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         await updateExpense(
           expenseId,
           editing.version,
-          { title: title.trim(), notes: notes.trim() || null, amount_minor: amount, paid_by: paidBy, expense_date: date, splits: split.shares },
+          { title: title.trim(), notes: notes.trim() || null, amount_minor: amount, paid_by: paidBy, expense_date: date, splits: split.shares, category, receipt_path: receiptPath },
           editKey,
         );
         invalidate(`group:${groupId}`);
         invalidate('groups');
         invalidate('activity');
-        toast('Changes saved');
+        toast(t('Changes saved'));
         leave(() => navigation.goBack());
         return;
       }
@@ -216,6 +231,8 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         paid_by: paidBy,
         expense_date: date,
         splits: split.shares.map(s => ({ user_id: s.user_id, share_minor: s.share_minor.toString() })),
+        category,
+        receipt_path: receiptPath,
       };
       // Saved locally first; syncs now or whenever the connection returns.
       await enqueue({ operation: 'create_expense', payload });
@@ -223,12 +240,12 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         await discard(draftId);
       }
       // Not "saved" until the server confirms: the row shows "Waiting to sync" until then.
-      toast(online ? 'Expense saved on this phone. Syncing now.' : "Saved on this phone. It syncs when you're back online.", 'pending');
+      toast(online ? t('Expense saved on this phone. Syncing now.') : t("Saved on this phone. It syncs when you're back online."), 'pending');
       leave(() => navigation.goBack());
     } catch (e) {
       const err = toAppError(e);
       if (err.code === 'STALE_VERSION') {
-        Alert.alert('Changed by someone else', err.userMessage, [{ text: 'Reload', onPress: async () => {
+        showDialog(t('Changed by someone else'), err.userMessage, [{ text: t('Reload'), onPress: async () => {
               // Refill only from the fresh copy; refilling from the stale one would pair old values with the new version.
               await refresh();
               setSnapshot(null);
@@ -243,22 +260,22 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
   };
 
   if (loading && !data) {
-    return <Loading label="Loading group" />;
+    return <Loading label={t('Loading group')} />;
   }
   if (!data) {
-    return <ErrorState message={loadError?.userMessage ?? 'This group could not be loaded.'} onRetry={refresh} />;
+    return <ErrorState message={loadError?.userMessage ?? t('This group could not be loaded.')} onRetry={refresh} />;
   }
   if (expenseId && !online) {
-    return <ErrorState message="Editing needs a connection so nobody's changes are overwritten. Try again when you're online." onRetry={refresh} />;
+    return <ErrorState message={t("Editing needs a connection so nobody's changes are overwritten. Try again when you're online.")} onRetry={refresh} />;
   }
   // Never fall through to "create" when the expense being edited is gone.
   if (expenseId && (!editing || editing.deleted_at)) {
     return (
       <ErrorState
-        title={editing?.deleted_at ? 'This expense was deleted' : 'Expense not available'}
-        message={editing?.deleted_at ? "Deleted expenses can't be edited. Its history is still in the group." : "It may have been deleted, or you're no longer in this group."}
+        title={editing?.deleted_at ? t('This expense was deleted') : t('Expense not available')}
+        message={editing?.deleted_at ? t("Deleted expenses can't be edited. Its history is still in the group.") : t("It may have been deleted, or you're no longer in this group.")}
         onRetry={editing ? undefined : refresh}
-        secondaryLabel="Go back"
+        secondaryLabel={t('Go back')}
         onSecondary={() => navigation.goBack()}
       />
     );
@@ -271,12 +288,12 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
   const shareOf = (id: string) => split.shares.find(s => s.user_id === id)?.share_minor;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={96}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={96}>
       <View style={{ flex: 1 }}>
         <ScrollForm>
           {error ? <Banner icon="alert" tone="error" text={error} /> : null}
           {formerInvolved ? (
-            <Banner icon="alert" text="Someone here left the group. Choose current members to save." />
+            <Banner icon="alert" text={t('Someone here left the group. Choose current members to save.')} />
           ) : null}
           <AmountInput
             value={amountText}
@@ -286,40 +303,63 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
             error={amountError}
             autoFocus={!expenseId && !draftId}
           />
-          <TextField label="What was it for?" value={title} onChangeText={setTitle} placeholder="e.g. Dinner at Monal" maxLength={120} />
+          <TextField
+            label={t('What was it for?')}
+            value={title}
+            onChangeText={v => {
+              setTitle(v);
+              if (!categoryPicked) {
+                setCategory(guessCategory(v));
+              }
+            }}
+            placeholder={t('e.g. Dinner at Monal')}
+            maxLength={120}
+          />
+          <View style={{ gap: space.sm }}>
+            <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold }]}>{t('Category')}</Text>
+            <Chips
+              label={t('Category')}
+              value={category}
+              options={CATEGORIES.map(k => ({ value: k.id, label: t(k.label), icon: k.icon }))}
+              onChange={v => {
+                setCategory(v);
+                setCategoryPicked(true);
+              }}
+            />
+          </View>
 
-          <Section title="Paid by">
+          <Section title={t('Paid by')}>
             {members.map(m => (
               <ChoiceRow
                 key={m.user_id}
                 selected={paidBy === m.user_id}
                 onPress={() => setPaidBy(m.user_id)}
                 userId={m.user_id}
-                name={`${m.profile?.display_name ?? 'Member'}${m.user_id === userId ? ' (you)' : ''}`}
+                name={`${m.profile?.display_name ?? t('Member')}${m.user_id === userId ? ` (${t('you')})` : ''}`}
                 radio
               />
             ))}
           </Section>
 
           <View style={{ gap: space.sm }}>
-            <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold }]}>Split</Text>
+            <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold }]}>{t('Split')}</Text>
             <Segmented
-              label="Split method"
+              label={t('Split method')}
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'equal', label: 'Equally' },
-                { value: 'exact', label: 'Exact amounts' },
+                { value: 'equal', label: t('Equally') },
+                { value: 'exact', label: t('Exact amounts') },
               ]}
             />
           </View>
 
           <Enter key={mode}>
             <Section
-              title={mode === 'equal' ? 'Split between' : `Amounts (${currency})`}
+              title={mode === 'equal' ? t('Split between') : t('Amounts ({currency})', { currency })}
               >
               {members.map(m => {
-                const name = `${m.profile?.display_name ?? 'Member'}${m.user_id === userId ? ' (you)' : ''}`;
+                const name = `${m.profile?.display_name ?? t('Member')}${m.user_id === userId ? ` (${t('you')})` : ''}`;
                 const share = shareOf(m.user_id);
                 if (mode === 'equal') {
                   const on = included.has(m.user_id);
@@ -338,7 +378,7 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
                         }
                         setIncluded(next);
                       }}
-                      trailing={on && share !== undefined ? formatMoney(share, currency) : 'Not included'}
+                      trailing={on && share !== undefined ? formatMoney(share, currency) : t('Not included')}
                     />
                   );
                 }
@@ -348,11 +388,11 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
                     <Text style={[type.body, { color: c.textPrimary, flex: 1 }]} numberOfLines={1}>{name}</Text>
                     <TextInput
                       value={exact[m.user_id] ?? ''}
-                      onChangeText={t => setExact({ ...exact, [m.user_id]: t })}
+                      onChangeText={v => setExact({ ...exact, [m.user_id]: v })}
                       keyboardType={exponent === 0 ? 'number-pad' : 'decimal-pad'}
                       placeholder="0"
                       placeholderTextColor={c.textSecondary}
-                      accessibilityLabel={`${name}'s share in ${currency}`}
+                      accessibilityLabel={t("{name}'s share in {currency}", { name, currency })}
                       style={[type.body, tabular, styles.exactInput, { color: c.textPrimary, borderColor: c.border, backgroundColor: c.background }]}
                     />
                   </View>
@@ -373,19 +413,20 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
           <View style={{ gap: space.sm }}>
             <DateField value={date} onChange={setDate} />
             <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <Chip label="Today" on={date === localDate()} onPress={() => setDate(localDate())} />
-              <Chip label="Yesterday" on={date === localDate(-1)} onPress={() => setDate(localDate(-1))} />
+              <Chip label={t('Today')} on={date === localDate()} onPress={() => setDate(localDate())} />
+              <Chip label={t('Yesterday')} on={date === localDate(-1)} onPress={() => setDate(localDate(-1))} />
             </View>
           </View>
-          <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} multiline maxLength={1000} />
+          <TextField label={t('Notes (optional)')} value={notes} onChangeText={setNotes} multiline maxLength={1000} />
+          <ReceiptField groupId={groupId} path={receiptPath} onChange={setReceiptPath} online={online} />
           {!expenseId ? (
             <Body secondary>
-              {online ? 'Saved on this phone first, then synced.' : "You're offline. This is saved on this phone and syncs when you're back online."}
+              {online ? t('Saved on this phone first, then synced.') : t("You're offline. This is saved on this phone and syncs when you're back online.")}
             </Body>
           ) : null}
         </ScrollForm>
-        <View style={[styles.footer, { backgroundColor: c.background, borderTopColor: c.border }]}>
-          <Button label={expenseId ? 'Save changes' : 'Save expense'} disabled={!canSave} busy={busy} onPress={save} />
+        <View style={[styles.footer, { backgroundColor: c.backdropBottom, borderTopColor: c.border }]}>
+          <Button label={expenseId ? t('Save changes') : t('Save expense')} disabled={!canSave} busy={busy} onPress={save} />
           {missing && !busy ? (
             <Text style={[type.footnote, styles.centerText, { color: c.textSecondary }]} accessibilityLiveRegion="polite">
               {missing}
@@ -394,6 +435,99 @@ export function ExpenseFormScreen({ navigation, route }: ScreenProps<'ExpenseFor
         </View>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Add, view, replace or remove the receipt photo. Uploading needs a connection. */
+function ReceiptField({ groupId, path, onChange, online }: { groupId: string; path: string | null; onChange: (p: string | null) => void; online: boolean }) {
+  const c = useColors();
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setUrl(null);
+    if (path) {
+      receiptUrl(path).then(u => live && setUrl(u), () => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [path]);
+
+  const add = async (source: 'camera' | 'library') => {
+    setProblem(null);
+    const picked = await pickPhoto(source);
+    if (!picked) {
+      return;
+    }
+    if (!picked.ok) {
+      setProblem(picked.message);
+      return;
+    }
+    setBusy(true);
+    try {
+      const next = await uploadReceipt(groupId, picked.base64);
+      onChange(next);
+      haptic.success();
+    } catch (e) {
+      setProblem(toAppError(e).userMessage);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const choose = () => {
+    if (!online) {
+      setProblem(t('Adding a receipt needs a connection.'));
+      return;
+    }
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: [t('Take photo'), t('Choose from library'), t('Cancel')], cancelButtonIndex: 2 },
+        i => (i === 0 ? add('camera') : i === 1 ? add('library') : undefined),
+      );
+    } else {
+      showDialog(t('Receipt'), undefined, [
+        { text: t('Take photo'), onPress: () => add('camera') },
+        { text: t('Choose from library'), onPress: () => add('library') },
+        { text: t('Cancel'), style: 'cancel' },
+      ]);
+    }
+  };
+
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold }]}>{t('Receipt')}</Text>
+      {path ? (
+        <View style={[styles.receipt, { borderColor: c.border, backgroundColor: c.surface }]}>
+          {url ? (
+            <Image source={{ uri: url }} style={styles.receiptThumb} accessibilityLabel={t('Receipt photo')} />
+          ) : (
+            <View style={[styles.receiptThumb, { backgroundColor: c.surfaceMuted }]} />
+          )}
+          <View style={{ flex: 1, gap: space.sm }}>
+            <Button label={t('Replace')} kind="secondary" icon="camera" compact busy={busy} onPress={choose} />
+            <Button
+              label={t('Remove')}
+              kind="plain"
+              icon="trash"
+              compact
+              // The photo stays in storage: the saved expense may still point at it until this form saves.
+              onPress={() => onChange(null)}
+            />
+          </View>
+        </View>
+      ) : (
+        <Button label={t('Add receipt photo')} kind="secondary" icon="receipt" busy={busy} onPress={choose} />
+      )}
+      {problem ? (
+        <Text style={[type.footnote, { color: c.danger }]} accessibilityLiveRegion="polite">
+          {problem}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -486,7 +620,7 @@ function AmountInput({
         styles.amountCard,
         { backgroundColor: c.surface, borderColor: error ? c.danger : focused ? c.secondary : c.border },
       ]}>
-      <Text style={[type.label, { color: c.textSecondary }]}>Amount</Text>
+      <Text style={[type.label, { color: c.textSecondary }]}>{t('Amount')}</Text>
       <View style={styles.amountRow}>
         <TextInput
           value={value}
@@ -498,7 +632,7 @@ function AmountInput({
           autoFocus={autoFocus}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          accessibilityLabel={`Amount in ${currency}`}
+          accessibilityLabel={t('Amount in {currency}', { currency })}
           accessibilityHint={error || undefined}
           style={[styles.amountInput, tabular, { color: c.textPrimary }]}
         />
@@ -514,6 +648,8 @@ function AmountInput({
 }
 
 const styles = StyleSheet.create({
+  receipt: { flexDirection: 'row', gap: space.lg, padding: space.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
+  receiptThumb: { width: 88, height: 112, borderRadius: radius.sm },
   amountCard: { borderWidth: 1, borderRadius: radius.xl, paddingVertical: space.xl, paddingHorizontal: space.lg, alignItems: 'center', gap: space.xs },
   amountRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.sm, alignSelf: 'stretch' },
   amountInput: { fontFamily: fonts.bold, fontSize: 44, letterSpacing: -1, textAlign: 'center', minWidth: 80, maxWidth: '78%', padding: 0 },

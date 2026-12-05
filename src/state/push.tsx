@@ -3,8 +3,8 @@ import { PermissionsAndroid, Platform, TurboModuleRegistry } from 'react-native'
 import type * as FCM from '@react-native-firebase/messaging';
 import { registerPushToken, unregisterPushToken } from '../data/api';
 
-/** What a tapped "expense added" notification opens. */
-export type PushTarget = { groupId: string; expenseId: string };
+/** What a tapped notification opens: the expense, or for a payment the group. */
+export type PushTarget = { groupId: string; expenseId?: string };
 
 type Message = { data?: Record<string, unknown>; notification?: { title?: string; body?: string } } | null;
 
@@ -78,7 +78,10 @@ export async function forgetThisDevice(): Promise<void> {
 
 function targetOf(message: Message): PushTarget | null {
   const d = message?.data;
-  return d && typeof d.groupId === 'string' && typeof d.expenseId === 'string' ? { groupId: d.groupId, expenseId: d.expenseId } : null;
+  if (!d || typeof d.groupId !== 'string') {
+    return null;
+  }
+  return typeof d.expenseId === 'string' ? { groupId: d.groupId, expenseId: d.expenseId } : { groupId: d.groupId };
 }
 
 /**

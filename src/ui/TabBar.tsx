@@ -19,12 +19,13 @@ import { fonts, radius, shadows, space, springs, useColors } from '../theme';
 import { haptic } from './haptics';
 import { Icon, IconName } from './Icon';
 import { Tappable } from './Tappable';
+import { t, tk } from '../i18n/t';
 
 const META: Record<string, { icon: IconName; label: string }> = {
-  Home: { icon: 'home', label: 'Home' },
-  Groups: { icon: 'users', label: 'Groups' },
-  Insights: { icon: 'chart', label: 'Insights' },
-  Settings: { icon: 'settings', label: 'Settings' },
+  Home: { icon: 'home', label: tk('Home') },
+  Groups: { icon: 'users', label: tk('Groups') },
+  Insights: { icon: 'chart', label: tk('Insights') },
+  Settings: { icon: 'settings', label: tk('Settings') },
 };
 
 const CIRCLE = 44;
@@ -87,7 +88,7 @@ export function FloatingTabBar({ state, navigation, onAdd }: BottomTabBarProps &
                   tapHaptic
                   scaleTo={0.9}
                   accessibilityRole="button"
-                  accessibilityLabel="Add expense"
+                  accessibilityLabel={t('Add expense')}
                   style={[styles.add, shadows.md, { backgroundColor: c.primaryFill, shadowColor: c.shadow, borderColor: c.background }]}
                   pressedStyle={{ backgroundColor: c.primaryPressed }}>
                   <Icon name="plus" color={c.onPrimary} size={26} />
@@ -111,13 +112,13 @@ export function FloatingTabBar({ state, navigation, onAdd }: BottomTabBarProps &
               onPress={onPress}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={meta.label}
+              accessibilityLabel={t(meta.label)}
               style={styles.slot}>
               <View style={styles.iconBox}>
                 <TabIcon name={meta.icon} color={color} focused={focused} />
               </View>
               <Text style={[styles.label, { color, fontFamily: focused ? fonts.semibold : fonts.medium }]} numberOfLines={1}>
-                {meta.label}
+                {t(meta.label)}
               </Text>
             </Pressable>
           );

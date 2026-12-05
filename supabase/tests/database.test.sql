@@ -258,6 +258,15 @@ select public.archive_group((select v from tests.ctx where k='g2'));
 select tests.expect_error($$select public.create_expense((select v from tests.ctx where k='g2'), 'x', null, 10, 'JPY',
   'bbbbbbbb-0000-0000-0000-000000000002', current_date, '[{"user_id":"bbbbbbbb-0000-0000-0000-000000000002","share_minor":10}]',
   gen_random_uuid())$$, 'GROUP_ARCHIVED', 'archived group is read-only');
+select tests.login('cccccccc-0000-0000-0000-000000000003');
+select tests.expect_error($$select public.unarchive_group((select v from tests.ctx where k='g2'))$$, 'NOT_GROUP_MEMBER', 'outsiders cannot unarchive');
+select tests.login('bbbbbbbb-0000-0000-0000-000000000002');
+select public.unarchive_group((select v from tests.ctx where k='g2'));
+select tests.eq((select (archived_at is null)::text from public.groups where id=(select v from tests.ctx where k='g2')), 'true', 'admin can unarchive');
+select tests.eq((select count(*)::text from public.audit_events where entity_id=(select v from tests.ctx where k='g2') and action='unarchived'), '1', 'unarchive is in the activity');
+select public.unarchive_group((select v from tests.ctx where k='g2'));
+select tests.eq((select count(*)::text from public.audit_events where entity_id=(select v from tests.ctx where k='g2') and action='unarchived'), '1', 'unarchiving an active group does nothing');
+select public.archive_group((select v from tests.ctx where k='g2'));
 
 \echo '--- phone numbers and contact matching'
 select tests.login('aaaaaaaa-0000-0000-0000-000000000001');
@@ -468,6 +477,98 @@ select tests.eq((select (e->>'in_group')::boolean
                    from jsonb_array_elements(public.contact_matches((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')])) e), true, 'now shows as in the group');
 select public.archive_group((select v from tests.ctx where k='cg'));
 select tests.expect_error($$select public.add_contacts_to_group((select v from tests.ctx where k='cg'), array[encode(sha256(convert_to('+923001111111', 'UTF8')), 'hex')])$$, 'GROUP_ARCHIVED', 'cannot add to an archived group');
+
+\echo '--- categories and receipts'
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('12121212-0000-0000-0000-000000000012', 'kim@example.com', '{"display_name":"Kim"}');
+select tests.login('12121212-0000-0000-0000-000000000012');
+insert into tests.ctx select 'kg', (public.create_group('Flat', null, 'PKR', gen_random_uuid())->>'id')::uuid;
+insert into tests.ctx select 'ke', (public.create_expense((select v from tests.ctx where k='kg'), 'Groceries', null, 500, 'PKR',
+  '12121212-0000-0000-0000-000000000012', current_date, '[{"user_id":"12121212-0000-0000-0000-000000000012","share_minor":500}]',
+  '33333333-3333-3333-3333-333333333333', 'groceries',
+  (select v from tests.ctx where k='kg')::text || '/44444444-4444-4444-4444-444444444444.jpg')->>'id')::uuid;
+select tests.eq((select category from public.expenses where id = (select v from tests.ctx where k='ke')), 'groceries', 'category stored');
+select tests.eq((select receipt_path is not null from public.expenses where id = (select v from tests.ctx where k='ke')), true, 'receipt stored');
+select tests.eq((public.create_expense((select v from tests.ctx where k='kg'), 'Groceries', null, 500, 'PKR',
+  '12121212-0000-0000-0000-000000000012', current_date, '[{"user_id":"12121212-0000-0000-0000-000000000012","share_minor":500}]',
+  '33333333-3333-3333-3333-333333333333', 'groceries',
+  (select v from tests.ctx where k='kg')::text || '/44444444-4444-4444-4444-444444444444.jpg')->>'id')::uuid,
+  (select v from tests.ctx where k='ke'), 'replay with extras returns original');
+select tests.expect_error($$select public.create_expense((select v from tests.ctx where k='kg'), 'x', null, 1, 'PKR',
+  '12121212-0000-0000-0000-000000000012', current_date, '[{"user_id":"12121212-0000-0000-0000-000000000012","share_minor":1}]',
+  gen_random_uuid(), 'yachts')$$, 'INVALID_INPUT', 'unknown category rejected');
+select tests.expect_error($$select public.create_expense((select v from tests.ctx where k='kg'), 'x', null, 1, 'PKR',
+  '12121212-0000-0000-0000-000000000012', current_date, '[{"user_id":"12121212-0000-0000-0000-000000000012","share_minor":1}]',
+  gen_random_uuid(), null, (select v from tests.ctx where k='g')::text || '/44444444-4444-4444-4444-444444444444.jpg')$$,
+  'INVALID_INPUT', 'receipt from another group rejected');
+select tests.eq((public.update_expense((select v from tests.ctx where k='ke'), 1, 'Groceries', null, 500,
+  '12121212-0000-0000-0000-000000000012', current_date, '[{"user_id":"12121212-0000-0000-0000-000000000012","share_minor":500}]',
+  gen_random_uuid(), 'food', null)->>'category'), 'food', 'update changes category');
+select tests.eq((select receipt_path from public.expenses where id = (select v from tests.ctx where k='ke')), null, 'update can remove the receipt');
+-- Old callers (nine arguments) still work.
+select tests.eq((public.create_expense((select v from tests.ctx where k='kg'), 'Old app', null, 1, 'PKR',
+  '12121212-0000-0000-0000-000000000012', current_date, '[{"user_id":"12121212-0000-0000-0000-000000000012","share_minor":1}]',
+  gen_random_uuid())->>'category') is null, true, 'old nine-argument call still works');
+
+\echo '--- notification choices and payment pushes'
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('13131313-0000-0000-0000-000000000013', 'lia@example.com', '{"display_name":"Lia"}'),
+  ('14141414-0000-0000-0000-000000000014', 'max@example.com', '{"display_name":"Max"}'),
+  ('15151515-0000-0000-0000-000000000015', 'noa@example.com', '{"display_name":"Noa"}');
+select tests.login('13131313-0000-0000-0000-000000000013');
+insert into tests.ctx select 'ng', (public.create_group('House', null, 'PKR', gen_random_uuid())->>'id')::uuid;
+create temporary table inv5 as select public.create_group_invite((select v from tests.ctx where k='ng'))->>'token' as token;
+grant select on inv5 to authenticated;
+select public.register_push_token('tokL-llllllllllllllllllllllllllllll', 'android');
+select tests.eq((public.get_notification_prefs()), '{"expenses": true, "settlements": true, "muted_groups": []}'::jsonb, 'everything on by default');
+select tests.login('14141414-0000-0000-0000-000000000014');
+select public.join_group((select token from inv5));
+select public.register_push_token('tokM-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm', 'android');
+select tests.login('15151515-0000-0000-0000-000000000015');
+select public.join_group((select token from inv5));
+select public.register_push_token('tokN-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'android');
+select tests.expect_error($$select public.set_group_muted((select v from tests.ctx where k='pg'), true)$$, 'NOT_GROUP_MEMBER', 'cannot mute a group you are not in');
+select public.set_group_muted((select v from tests.ctx where k='ng'), true);
+select public.set_group_muted((select v from tests.ctx where k='ng'), true); -- twice is harmless
+select tests.eq((public.get_notification_prefs()->'muted_groups'), jsonb_build_array((select v from tests.ctx where k='ng')), 'mute is listed');
+select tests.login('14141414-0000-0000-0000-000000000014');
+select public.set_notification_prefs(false, true);
+select tests.expect_error($$select public.set_notification_prefs(null, true)$$, 'INVALID_INPUT', 'choices must be given');
+select tests.login('13131313-0000-0000-0000-000000000013');
+insert into tests.ctx select 'ne', (public.create_expense((select v from tests.ctx where k='ng'), 'Gas', null, 3000, 'PKR',
+  '13131313-0000-0000-0000-000000000013', current_date,
+  '[{"user_id":"13131313-0000-0000-0000-000000000013","share_minor":1000},{"user_id":"14141414-0000-0000-0000-000000000014","share_minor":1000},{"user_id":"15151515-0000-0000-0000-000000000015","share_minor":1000}]',
+  gen_random_uuid())->>'id')::uuid;
+insert into tests.ctx select 'ns', (public.record_settlement((select v from tests.ctx where k='ng'), '14141414-0000-0000-0000-000000000014',
+  '13131313-0000-0000-0000-000000000013', 1000, 'PKR', now(), gen_random_uuid())->>'id')::uuid;
+reset role;
+set role service_role;
+select tests.eq((public.expense_push_targets((select v from tests.ctx where k='ne'))->'tokens'), '[]'::jsonb, 'expense push skips who turned it off and who muted');
+create temporary table sp as select public.settlement_push_targets((select v from tests.ctx where k='ns')) as j;
+select tests.eq((select j->'targets' from sp), '[{"side": "from", "token": "tokM-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"}]'::jsonb, 'payment push goes to the other person in it, not the recorder');
+select tests.eq((select j->>'recorded_by' from sp), 'Lia', 'names who recorded it');
+select tests.eq((select (j->>'recorder_is_from')::boolean from sp), false, 'knows the recorder was the receiver');
+select tests.eq((select (j->>'reversal')::boolean from sp), false, 'not a reversal');
+reset role;
+select tests.login('14141414-0000-0000-0000-000000000014');
+select public.set_notification_prefs(true, false);
+reset role;
+set role service_role;
+select tests.eq((public.settlement_push_targets((select v from tests.ctx where k='ns'))->'targets'), '[]'::jsonb, 'payment pushes can be turned off');
+select tests.eq((public.expense_push_targets((select v from tests.ctx where k='ne'))->'tokens'), '["tokM-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"]'::jsonb, 'expense pushes back on');
+reset role;
+select tests.login('13131313-0000-0000-0000-000000000013');
+select tests.expect_error($$select public.settlement_push_targets((select v from tests.ctx where k='ns'))$$, '#42501', 'members cannot read payment push targets');
+
+\echo '--- google sign-in names'
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('16161616-0000-0000-0000-000000000016', 'omar.k@gmail.com', '{"full_name":"Omar Khan","name":"Omar Khan"}'),
+  ('17171717-0000-0000-0000-000000000017', 'pia@gmail.com', '{"name":"Pia"}');
+select tests.eq((select display_name from public.profiles where id = '16161616-0000-0000-0000-000000000016'), 'Omar Khan', 'Google full name becomes the profile name');
+select tests.eq((select display_name from public.profiles where id = '17171717-0000-0000-0000-000000000017'), 'Pia', 'falls back to name');
 
 reset role;
 \echo 'ALL DATABASE TESTS PASSED'

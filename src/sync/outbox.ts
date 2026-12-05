@@ -13,6 +13,9 @@ export type ExpensePayload = {
   paid_by: string;
   expense_date: string; // YYYY-MM-DD
   splits: { user_id: string; share_minor: string }[];
+  /** Added later: absent in commands queued by older versions. */
+  category?: string | null;
+  receipt_path?: string | null;
 };
 
 export type SettlementPayload = {

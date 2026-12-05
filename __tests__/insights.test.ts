@@ -1,4 +1,5 @@
 import { analyze, Convert, InsightInput, rangeStart, totalsByCurrency } from '../src/domain/insights';
+import { categoryOf, guessCategory } from '../src/domain/categories';
 
 const ME = 'me';
 const NOW = new Date(2026, 11, 15); // 15 Dec 2026
@@ -80,5 +81,37 @@ describe('insights', () => {
       { currency: 'USD', owed: 500n, owe: 200n },
       { currency: 'EUR', owed: 100n, owe: 0n },
     ]);
+  });
+});
+
+describe('categories', () => {
+  it('totals your share by category, uncategorised as other', () => {
+    const s = analyze(
+      [row({ category: 'food' }), row({ category: 'food', expense_date: '2026-12-02' }), row({ category: null }), row({ category: 'rent' })],
+      ME,
+      3,
+      convert,
+      'USD',
+      NOW,
+    );
+    expect(s.categories).toEqual([
+      { category: 'food', share: 2000n },
+      { category: 'other', share: 1000n },
+      { category: 'rent', share: 1000n },
+    ]);
+  });
+});
+
+describe('guessCategory', () => {
+  it('guesses from common words, in English and Urdu', () => {
+    expect(guessCategory('Dinner at Monal')).toBe('food');
+    expect(guessCategory('Bijli ka bill')).toBe('utilities');
+    expect(guessCategory('Careem to airport')).toBe('transport');
+    expect(guessCategory('Kiraya December')).toBe('rent');
+    expect(guessCategory('Something else')).toBeNull();
+  });
+  it('treats unknown or missing as Other', () => {
+    expect(categoryOf(null).id).toBe('other');
+    expect(categoryOf('nope').id).toBe('other');
   });
 });

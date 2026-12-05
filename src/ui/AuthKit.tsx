@@ -3,15 +3,17 @@
 // input, and live password requirements. Everything reads theme tokens so
 // light and dark stay paired.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputInstance, View } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputInstance, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { brand, fonts, minTouch, radius, shadows, space, tabular, type, useColors, useTheme } from '../theme';
 import { Banner, Check } from './components';
 import { haptic } from './haptics';
+import { Tappable } from './Tappable';
 import { Icon, IconName } from './Icon';
 import { LogoMark } from './Logo';
 import { easeOut, Reveal, shake, useReducedMotion } from './Motion';
+import { richParts, t } from '../i18n/t';
 
 /** A soft mint light pooling from the top corner: the Welcome gradient, quietened for forms. */
 export function Wash() {
@@ -41,7 +43,7 @@ function BackButton({ onPress }: { onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={t('Back')}
       hitSlop={6}
       style={({ pressed }) => [
         styles.back,
@@ -139,7 +141,7 @@ function HeroBack({ onPress }: { onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={t('Back')}
       hitSlop={6}
       style={({ pressed }) => [styles.back, styles.heroBack, pressed && styles.pressed]}>
       <Icon name="back" color={c.onHero} size={22} />
@@ -155,8 +157,8 @@ function EntryTabs({ mode, onSwitch }: { mode: EntryMode; onSwitch: (to: EntryMo
   const track = dark ? c.surface : c.surfaceMuted;
   const thumb = dark ? c.surfaceMuted : c.surface;
   const tabs: { key: EntryMode; label: string }[] = [
-    { key: 'signIn', label: 'Sign in' },
-    { key: 'signUp', label: 'Create account' },
+    { key: 'signIn', label: t('Sign in') },
+    { key: 'signUp', label: t('Create account') },
   ];
   return (
     <View style={[styles.tabs, { backgroundColor: track }]} accessibilityRole="tablist">
@@ -302,18 +304,19 @@ export function AgreeTerms({ agreed, onChange, error, onOpen }: {
         }}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: agreed }}
-        accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
+        accessibilityLabel={t('I agree to the Terms of Service and Privacy Policy')}
         style={styles.agree}>
         <Check on={agreed} color={c.primaryFill} invalid={!!error} />
         <Text style={[type.callout, styles.flex, { color: c.textSecondary }]}>
-          I agree to the{' '}
-          <Text style={link} accessibilityRole="link" onPress={() => onOpen('terms')} suppressHighlighting={false}>
-            Terms of Service
-          </Text>{' '}
-          and{' '}
-          <Text style={link} accessibilityRole="link" onPress={() => onOpen('privacy')} suppressHighlighting={false}>
-            Privacy Policy
-          </Text>
+          {richParts(t('I agree to the [Terms of Service] and [Privacy Policy]')).map((p, i) =>
+            typeof p === 'string' ? (
+              p
+            ) : (
+              <Text key={i} style={link} accessibilityRole="link" onPress={() => onOpen(p.link === 0 ? 'terms' : 'privacy')} suppressHighlighting={false}>
+                {p.text}
+              </Text>
+            ),
+          )}
         </Text>
       </Pressable>
       {error ? <Text style={[type.footnote, { color: c.danger }]} accessibilityLiveRegion="polite">{error}</Text> : null}
@@ -481,7 +484,7 @@ export function PasswordChecks({ rules }: { rules: { label: string; met: boolean
           key={r.label}
           style={styles.rule}
           accessible
-          accessibilityLabel={`${r.label}: ${r.met ? 'done' : 'not yet'}`}>
+          accessibilityLabel={`${r.label}: ${r.met ? t('done') : t('not yet')}`}>
           <View style={[styles.ruleDot, { backgroundColor: r.met ? c.success : 'transparent', borderColor: r.met ? c.success : c.rail }]}>
             {r.met ? <Icon name="check" color={c.onPrimary} size={12} /> : null}
           </View>
@@ -495,7 +498,47 @@ export function PasswordChecks({ rules }: { rules: { label: string; met: boolean
 /** How far the form sheet rises over the brand panel. */
 const SHEET_OVERLAP = 28;
 
+/** "Continue with Google", with Google's own G mark as their branding rules ask. */
+export function GoogleButton({ onPress, busy, disabled }: { onPress: () => void; busy?: boolean; disabled?: boolean }) {
+  const c = useColors();
+  const off = disabled || busy;
+  return (
+    <Tappable
+      onPress={onPress}
+      disabled={off}
+      accessibilityRole="button"
+      accessibilityLabel={t('Continue with Google')}
+      accessibilityState={{ disabled: !!off, busy: !!busy }}
+      style={[styles.google, { backgroundColor: c.surface, borderColor: c.border, opacity: off ? 0.45 : 1 }]}
+      pressedStyle={{ backgroundColor: c.surfaceMuted }}>
+      {busy ? (
+        <ActivityIndicator color={c.textPrimary} />
+      ) : (
+        <Svg width={20} height={20} viewBox="0 0 48 48" accessible={false}>
+          <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+        </Svg>
+      )}
+      <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={1}>
+        {t('Continue with Google')}
+      </Text>
+    </Tappable>
+  );
+}
+
 const styles = StyleSheet.create({
+  google: {
+    minHeight: 54,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: space['2xl'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+  },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   wash: { position: 'absolute', top: 0, left: 0, right: 0, height: 420 },

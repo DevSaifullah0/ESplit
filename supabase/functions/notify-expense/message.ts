@@ -54,3 +54,47 @@ export function buildMessage(t: PushTargets, token: string) {
     },
   };
 }
+
+export type SettlementTargets = {
+  settlement_id: string;
+  group_id: string;
+  group_name: string;
+  amount_minor: number | string;
+  currency: string;
+  exponent: number;
+  reversal: boolean;
+  from_name: string;
+  to_name: string;
+  recorded_by: string;
+  recorder_is_from: boolean;
+  recorder_is_to: boolean;
+  targets: { token: string; side: 'from' | 'to' }[];
+};
+
+/** What a recorded payment says to one of the two people in it. */
+export function settlementBody(t: SettlementTargets, side: 'from' | 'to'): string {
+  const amount = formatAmount(t.amount_minor, t.currency, t.exponent);
+  if (t.reversal) {
+    return `${t.recorded_by} reversed a payment of ${amount}`;
+  }
+  if (side === 'to') {
+    return t.recorder_is_from ? `${t.from_name} paid you ${amount}` : `${t.recorded_by} recorded that ${t.from_name} paid you ${amount}`;
+  }
+  return t.recorder_is_to ? `${t.to_name} recorded your payment of ${amount}` : `${t.recorded_by} recorded that you paid ${t.to_name} ${amount}`;
+}
+
+/** The FCM v1 message for one device about a recorded payment. Opens the group. */
+export function buildSettlementMessage(t: SettlementTargets, token: string, side: 'from' | 'to') {
+  return {
+    token,
+    notification: { title: t.group_name, body: settlementBody(t, side) },
+    data: { type: 'settlement_recorded', groupId: t.group_id },
+    android: {
+      priority: 'high',
+      notification: { channel_id: 'expenses', tag: t.settlement_id },
+    },
+    apns: {
+      payload: { aps: { sound: 'default', 'thread-id': t.group_id } },
+    },
+  };
+}

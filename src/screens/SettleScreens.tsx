@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { reverseSettlement } from '../data/api';
 import { currencySymbol, getCurrency } from '../domain/currencies';
 import { toAppError } from '../domain/errors';
@@ -21,6 +21,8 @@ import { Tappable } from '../ui/Tappable';
 import { useToast } from '../ui/Toast';
 import { fonts, minTouch, space, tabular, type, useColors } from '../theme';
 import { activeMembers, formatDay, nameMap, useGroup } from './groupData';
+import { showDialog } from '../ui/Dialog';
+import { t } from '../i18n';
 
 export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
   const { groupId } = route.params;
@@ -56,26 +58,26 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
   }, [route.params.amount]);
 
   if (loading && !data) {
-    return <Loading label="Loading balances" />;
+    return <Loading label={t('Loading balances')} />;
   }
   if (!data) {
-    return <ErrorState message={error?.userMessage ?? 'This group could not be loaded.'} onRetry={refresh} secondaryLabel="Go back" onSecondary={() => navigation.goBack()} />;
+    return <ErrorState message={error?.userMessage ?? t('This group could not be loaded.')} onRetry={refresh} secondaryLabel={t('Go back')} onSecondary={() => navigation.goBack()} />;
   }
   const nameOf = nameMap(data.members);
   const members = activeMembers(data.members);
   if (data.group.archived_at) {
-    return <ErrorState title="Group archived" message="This group is read-only." secondaryLabel="Go back" onSecondary={() => navigation.goBack()} />;
+    return <ErrorState title={t('Group archived')} message={t('This group is read-only.')} secondaryLabel={t('Go back')} onSecondary={() => navigation.goBack()} />;
   }
   if (members.length < 2) {
     return (
       <Screen>
-        <EmptyState icon="users" title="Nobody to settle with yet" body="Invite someone first.">
-          <Button label="Invite members" icon="users" onPress={() => navigation.replace('Members', { groupId })} />
+        <EmptyState icon="users" title={t('Nobody to settle with yet')} body={t('Invite someone first.')}>
+          <Button label={t('Invite members')} icon="users" onPress={() => navigation.replace('Members', { groupId })} />
         </EmptyState>
       </Screen>
     );
   }
-  const you = (id: string) => (id === userId ? ' (you)' : '');
+  const you = (id: string) => (id === userId ? ` (${t('you')})` : '');
   const amount = parseAmount(amountText, exponent);
   const amountError = amountProblem(amountText, exponent);
   const valid = !!from && !!to && from !== to && !!amount && amount > 0n;
@@ -114,7 +116,7 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
           settled_at: new Date().toISOString(),
         },
       });
-      toast(online ? 'Payment saved on this phone. Syncing now.' : "Payment saved on this phone. It syncs when you're back online.", 'pending');
+      toast(online ? t('Payment saved on this phone. Syncing now.') : t("Payment saved on this phone. It syncs when you're back online."), 'pending');
       navigation.goBack();
     } catch (e) {
       setSaveError(toAppError(e).userMessage);
@@ -128,28 +130,28 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
     if (!valid) {
       return;
     }
-    Alert.alert(
-      'Record this payment?',
-      `${nameOf(from!)}${you(from!)} paid ${nameOf(to!)}${you(to!)} ${formatMoney(amount!, currency)}.\n\nThis only updates balances in ESplit. No money is moved. It can be reversed later, and both entries stay in the history.`,
+    showDialog(
+      t('Record this payment?'),
+      `${t('{from} paid {to} {amount}.', { from: nameOf(from!) + you(from!), to: nameOf(to!) + you(to!), amount: formatMoney(amount!, currency) })}\n\n${t('This only updates balances in ESplit. No money is moved. It can be reversed later, and both entries stay in the history.')}`,
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Record payment', onPress: save },
+        { text: t('Cancel'), style: 'cancel' },
+        { text: t('Record payment'), onPress: save },
       ],
     );
   };
 
   return (
     <Screen>
-      <Body secondary>For cash or bank payments. ESplit doesn't move money.</Body>
+      <Body secondary>{t("For cash or bank payments. ESplit doesn't move money.")}</Body>
       {saveError ? <Banner icon="alert" tone="error" text={saveError} /> : null}
 
       {suggestions.length ? (
         <Enter>
-          <Section title="Suggested payments" footer={rateNote ?? undefined}>
+          <Section title={t('Suggested payments')} footer={rateNote ?? undefined}>
             {suggestions.map(s => (
               <Row
                 key={`${s.from_user_id}-${s.to_user_id}`}
-                title={`${nameOf(s.from_user_id)}${you(s.from_user_id)} pays ${nameOf(s.to_user_id)}${you(s.to_user_id)}`}
+                title={t('{from} pays {to}', { from: nameOf(s.from_user_id) + you(s.from_user_id), to: nameOf(s.to_user_id) + you(s.to_user_id) })}
                 left={<Avatar userId={s.from_user_id} name={nameOf(s.from_user_id)} />}
                 right={
                   <View style={styles.amountCol}>
@@ -158,19 +160,19 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
                   </View>
                 }
                 onPress={() => pick(s)}
-                accessibilityHint="Fills in this payment below"
+                accessibilityHint={t('Fills in this payment below')}
               />
             ))}
           </Section>
         </Enter>
       ) : (
-        <EmptyState settled title="Everyone's settled up" body="There's nothing to pay right now. You can still record a payment below." />
+        <EmptyState settled title={t("Everyone's settled up")} body={t("There's nothing to pay right now. You can still record a payment below.")} />
       )}
 
-      <PersonPicker title="Who paid?" members={members} selected={from} onSelect={choosePayer} you={userId} />
-      <PersonPicker title="Who received it?" members={members.filter(m => m.user_id !== from)} selected={to} onSelect={setTo} you={userId} />
+      <PersonPicker title={t('Who paid?')} members={members} selected={from} onSelect={choosePayer} you={userId} />
+      <PersonPicker title={t('Who received it?')} members={members.filter(m => m.user_id !== from)} selected={to} onSelect={setTo} you={userId} />
       <TextField
-        label="Amount"
+        label={t('Amount')}
         value={amountText}
         onChangeText={setAmountText}
         keyboardType={exponent === 0 ? 'number-pad' : 'decimal-pad'}
@@ -178,14 +180,14 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
         error={amountError}
         helper={
           debt !== undefined && amount && amount > debt
-            ? `More than the ${formatMoney(debt, currency)} owed; the rest will be owed back.`
+            ? t('More than the {amount} owed; the rest will be owed back.', { amount: formatMoney(debt, currency) })
             : (amount && approx(amount, currency, fx)) || undefined
         }
       />
 
       {preview ? (
         <Enter>
-          <Section title="After this payment">
+          <Section title={t('After this payment')}>
             {preview
               .filter(p => p.user_id === from || p.user_id === to)
               .map(p => {
@@ -203,10 +205,10 @@ export function SettleUpScreen({ navigation, route }: ScreenProps<'SettleUp'>) {
         </Enter>
       ) : null}
 
-      <Button label="Record payment" disabled={!valid} busy={busy} onPress={confirmSave} />
+      <Button label={t('Record payment')} disabled={!valid} busy={busy} onPress={confirmSave} />
       {!valid && !busy ? (
         <Text style={[type.footnote, { color: c.textSecondary, textAlign: 'center' }]} accessibilityLiveRegion="polite">
-          {!from ? 'Choose who paid.' : !to ? 'Choose who received it.' : !amountText.trim() ? 'Enter the amount.' : 'Fix the amount.'}
+          {!from ? t('Choose who paid.') : !to ? t('Choose who received it.') : !amountText.trim() ? t('Enter the amount.') : t('Fix the amount.')}
         </Text>
       ) : null}
     </Screen>
@@ -227,7 +229,7 @@ function PersonPicker({ title, members, selected, onSelect, you }: {
       <View style={styles.people} accessibilityRole="radiogroup">
         {members.map(m => {
           const on = selected === m.user_id;
-          const name = `${m.profile?.display_name ?? 'Member'}${m.user_id === you ? ' (you)' : ''}`;
+          const name = `${m.profile?.display_name ?? t('Member')}${m.user_id === you ? ` (${t('you')})` : ''}`;
           return (
             <Tappable
               key={m.user_id}
@@ -263,25 +265,25 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (loading && !data) {
-    return <Loading label="Loading settlements" />;
+    return <Loading label={t('Loading settlements')} />;
   }
   if (!data) {
-    return <ErrorState message={error?.userMessage ?? 'This group could not be loaded.'} onRetry={refresh} />;
+    return <ErrorState message={error?.userMessage ?? t('This group could not be loaded.')} onRetry={refresh} />;
   }
   const nameOf = nameMap(data.members);
-  const you = (id: string) => (id === userId ? ' (you)' : '');
+  const you = (id: string) => (id === userId ? ` (${t('you')})` : '');
   const reversedIds = new Set(data.settlements.map(s => s.reverses_settlement_id).filter(Boolean));
   const pending = items.filter(i => i.group_id === groupId && i.operation === 'record_settlement');
   const archived = !!data.group.archived_at;
 
   const reverse = (id: string, label: string) =>
-    Alert.alert(
-      'Reverse this payment?',
-      `${label}\n\nA reversing entry is added and both entries stay in the history.`,
+    showDialog(
+      t('Reverse this payment?'),
+      `${label}\n\n${t('A reversing entry is added and both entries stay in the history.')}`,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('Cancel'), style: 'cancel' },
         {
-          text: 'Reverse',
+          text: t('Reverse'),
           style: 'destructive',
           onPress: async () => {
             setBusyId(id);
@@ -291,7 +293,7 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
               invalidate(`group:${groupId}`);
               invalidate('groups');
               invalidate('activity');
-              toast('Payment reversed');
+              toast(t('Payment reversed'));
             } catch (e) {
               setActionError(toAppError(e).userMessage);
             } finally {
@@ -305,7 +307,7 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
   if (!data.settlements.length && !pending.length) {
     return (
       <Screen>
-        <EmptyState title="No payments recorded" />
+        <EmptyState title={t('No payments recorded')} />
       </Screen>
     );
   }
@@ -313,18 +315,18 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
   return (
     <Screen>
       {actionError ? <Banner icon="alert" tone="error" text={actionError} /> : null}
-      <Section title="Recorded payments" footer="Records only. ESplit never moves money.">
+      <Section title={t('Recorded payments')} footer={t('Records only. ESplit never moves money.')}>
         {pending.map(i =>
           i.operation === 'record_settlement' ? (
             <Row
               key={i.id}
-              title={`${nameOf(i.payload.from_user_id)}${you(i.payload.from_user_id)} paid ${nameOf(i.payload.to_user_id)}${you(i.payload.to_user_id)}`}
+              title={t('{from} paid {to}', { from: nameOf(i.payload.from_user_id) + you(i.payload.from_user_id), to: nameOf(i.payload.to_user_id) + you(i.payload.to_user_id) })}
               subtitle={formatDay(i.payload.settled_at)}
               left={<Avatar userId={i.payload.from_user_id} name={nameOf(i.payload.from_user_id)} />}
               right={
                 <View style={styles.amountCol}>
                   <Amount minor={toMinor(i.payload.amount_minor)} currency={i.payload.currency} />
-                  {i.status === 'failed' ? <Tag label="Couldn't save" tone="failed" /> : <Tag label="Waiting to sync" tone="pending" />}
+                  {i.status === 'failed' ? <Tag label={t("Couldn't save")} tone="failed" /> : <Tag label={t('Waiting to sync')} tone="pending" />}
                 </View>
               }
             />
@@ -333,20 +335,20 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
         {data.settlements.map((s, i) => {
           const isReversal = !!s.reverses_settlement_id;
           const isReversed = reversedIds.has(s.id);
-          const label = `${nameOf(s.from_user_id)}${you(s.from_user_id)} paid ${nameOf(s.to_user_id)}${you(s.to_user_id)}`;
+          const label = t('{from} paid {to}', { from: nameOf(s.from_user_id) + you(s.from_user_id), to: nameOf(s.to_user_id) + you(s.to_user_id) });
           const canReverse = !isReversal && !isReversed && !archived && online;
           return (
             <Enter key={s.id} index={i}>
               <Row
                 title={isReversal ? `Reversal: ${label}` : label}
                 titleStyle={isReversed ? { textDecorationLine: 'line-through', opacity: 0.6 } : undefined}
-                subtitle={`${formatDay(s.settled_at)}${s.reason ? ` · ${s.reason}` : ''} · recorded by ${nameOf(s.created_by)}`}
+                subtitle={`${formatDay(s.settled_at)}${s.reason ? ` · ${s.reason}` : ''} · ${t('recorded by {name}', { name: nameOf(s.created_by) })}`}
                 left={<Avatar userId={s.from_user_id} name={nameOf(s.from_user_id)} departed={isReversed} />}
                 right={
                   <View style={styles.amountCol}>
                     <Amount minor={toMinor(s.amount_minor)} currency={s.currency} struck={isReversed} />
                     {isReversed ? null : <Approx minor={toMinor(s.amount_minor)} currency={s.currency} />}
-                    {isReversed ? <Tag label="Reversed" tone="muted" /> : isReversal ? <Tag label="Correction" tone="muted" /> : null}
+                    {isReversed ? <Tag label={t('Reversed')} tone="muted" /> : isReversal ? <Tag label={t('Correction')} tone="muted" /> : null}
                   </View>
                 }
               />
@@ -358,7 +360,7 @@ export function SettlementsScreen({ route }: ScreenProps<'Settlements'>) {
                   accessibilityLabel={`Reverse: ${label}`}
                   style={styles.reverse}>
                   <Icon name="retry" color={c.danger} size={16} />
-                  <Text style={[type.footnote, { color: c.danger, fontFamily: fonts.semibold }]}>{busyId === s.id ? 'Reversing…' : 'Reverse'}</Text>
+                  <Text style={[type.footnote, { color: c.danger, fontFamily: fonts.semibold }]}>{busyId === s.id ? t('Reversing…') : t('Reverse')}</Text>
                 </Pressable>
               ) : null}
             </Enter>

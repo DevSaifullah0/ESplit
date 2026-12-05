@@ -5,16 +5,17 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import type { GroupColor } from '../data/api';
 import { fonts } from '../theme';
+import { tk } from '../i18n/t';
 
 export const GROUP_COLORS: { key: GroupColor; label: string; from: string; to: string }[] = [
-  { key: 'emerald', label: 'Emerald', from: '#2AA578', to: '#0F4A3A' },
-  { key: 'mint', label: 'Mint', from: '#5BDBA3', to: '#1E8E65' },
-  { key: 'ocean', label: 'Ocean', from: '#4C9BFF', to: '#1B4F9C' },
-  { key: 'indigo', label: 'Indigo', from: '#8B83FF', to: '#3E33A8' },
-  { key: 'berry', label: 'Berry', from: '#EE6A98', to: '#8E1F4C' },
-  { key: 'coral', label: 'Coral', from: '#FF9473', to: '#C2412A' },
-  { key: 'amber', label: 'Amber', from: '#F7C556', to: '#B7791F' },
-  { key: 'slate', label: 'Slate', from: '#8A9AB0', to: '#334155' },
+  { key: 'emerald', label: tk('Emerald'), from: '#2AA578', to: '#0F4A3A' },
+  { key: 'mint', label: tk('Mint'), from: '#5BDBA3', to: '#1E8E65' },
+  { key: 'ocean', label: tk('Ocean'), from: '#4C9BFF', to: '#1B4F9C' },
+  { key: 'indigo', label: tk('Indigo'), from: '#8B83FF', to: '#3E33A8' },
+  { key: 'berry', label: tk('Berry'), from: '#EE6A98', to: '#8E1F4C' },
+  { key: 'coral', label: tk('Coral'), from: '#FF9473', to: '#C2412A' },
+  { key: 'amber', label: tk('Amber'), from: '#F7C556', to: '#B7791F' },
+  { key: 'slate', label: tk('Slate'), from: '#8A9AB0', to: '#334155' },
 ];
 
 export const GROUP_EMOJI = ['✈️', '🏠', '🍽️', '🎉', '🏖️', '🚗', '🛒', '⚽', '🎓', '💼', '☕', '🎮', '❤️', '🏕️', '🎵', '🐾'];

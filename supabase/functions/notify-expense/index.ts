@@ -1,5 +1,8 @@
-// notify-expense: called by the expenses_notify_added trigger (pg_net) with
-// { expense_id }. Tells every other active member of the group, through FCM.
+// notify-expense: called through pg_net by the expenses_notify_added trigger
+// with { expense_id }, telling every other active member of the group, and by
+// settlements_notify_added with { settlement_id }, telling the people in the
+// payment other than whoever recorded it. Everyone's mute and on/off choices
+// are applied by the *_push_targets functions. Sent through FCM.
 //
 // Secrets (supabase secrets set ...):
 //   PUSH_WEBHOOK_SECRET       same value as the vault secret push_webhook_secret
@@ -9,7 +12,7 @@
 // Deploy with --no-verify-jwt: the caller is the database, authenticated by
 // the shared secret header instead of a user JWT.
 
-import { buildMessage, type PushTargets } from './message.ts';
+import { buildMessage, buildSettlementMessage, type PushTargets, type SettlementTargets } from './message.ts';
 
 type ServiceAccount = { project_id: string; client_email: string; private_key: string };
 
@@ -86,24 +89,24 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
   return cached.token;
 }
 
-/** Sends one message; returns true when FCM says the token is dead. */
-async function send(sa: ServiceAccount, token: string, message: unknown): Promise<boolean> {
+/** Sends one message: 'ok', 'dead' when FCM says the token is gone, or the failure. */
+async function send(sa: ServiceAccount, token: string, message: unknown): Promise<string> {
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${await accessToken(sa)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message }),
   });
   if (res.ok) {
-    return false;
+    return 'ok';
   }
   const err = await res.json().catch(() => ({}));
   const code = err?.error?.details?.find((d: { errorCode?: string }) => d.errorCode)?.errorCode;
   // Only drop tokens FCM says are gone; INVALID_ARGUMENT can mean our own message is wrong.
   if (res.status === 404 || code === 'UNREGISTERED') {
-    return true;
+    return 'dead';
   }
   console.warn('FCM send failed', res.status, code ?? '', token.slice(0, 8));
-  return false;
+  return `${res.status} ${code ?? err?.error?.status ?? ''}`.trim();
 }
 
 Deno.serve(async req => {
@@ -113,26 +116,43 @@ Deno.serve(async req => {
   if (!sameSecret(req.headers.get('x-push-secret') ?? '', env('PUSH_WEBHOOK_SECRET'))) {
     return new Response('Forbidden', { status: 403 });
   }
-  const { expense_id } = await req.json().catch(() => ({}));
-  if (typeof expense_id !== 'string') {
-    return new Response('expense_id required', { status: 400 });
+  const body = await req.json().catch(() => ({}));
+  let sends: { token: string; message: unknown }[];
+  if (typeof body.expense_id === 'string') {
+    const t = await rpc<PushTargets | null>('expense_push_targets', { p_expense_id: body.expense_id });
+    sends = t ? t.tokens.map(token => ({ token, message: buildMessage(t, token) })) : [];
+  } else if (typeof body.settlement_id === 'string') {
+    const t = await rpc<SettlementTargets | null>('settlement_push_targets', { p_settlement_id: body.settlement_id });
+    sends = t ? t.targets.map(x => ({ token: x.token, message: buildSettlementMessage(t, x.token, x.side) })) : [];
+  } else {
+    return new Response('expense_id or settlement_id required', { status: 400 });
   }
-
-  const targets = await rpc<PushTargets | null>('expense_push_targets', { p_expense_id: expense_id });
-  if (!targets || targets.tokens.length === 0) {
+  if (sends.length === 0) {
     return Response.json({ sent: 0 });
   }
 
   const sa = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT')) as ServiceAccount;
   const dead: string[] = [];
+  const errors: string[] = [];
+  let sent = 0;
   // Small batches keep well inside FCM's per-project rate limits.
-  for (let i = 0; i < targets.tokens.length; i += 50) {
-    const batch = targets.tokens.slice(i, i + 50);
-    const results = await Promise.all(batch.map(t => send(sa, t, buildMessage(targets, t)).catch(() => false)));
-    results.forEach((isDead, j) => isDead && dead.push(batch[j]));
+  for (let i = 0; i < sends.length; i += 50) {
+    const batch = sends.slice(i, i + 50);
+    const results = await Promise.all(
+      batch.map(x => send(sa, x.token, x.message).catch(e => (e instanceof Error ? e.message : 'error'))),
+    );
+    results.forEach((r, j) => {
+      if (r === 'ok') {
+        sent++;
+      } else if (r === 'dead') {
+        dead.push(batch[j].token);
+      } else {
+        errors.push(r);
+      }
+    });
   }
   if (dead.length) {
     await rpc('forget_push_tokens', { p_tokens: dead });
   }
-  return Response.json({ sent: targets.tokens.length - dead.length, dropped: dead.length });
+  return Response.json({ sent, dropped: dead.length, failed: errors.length, errors });
 });

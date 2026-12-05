@@ -5,8 +5,10 @@ import { clearCache, readCache, writeCache } from '../data/cache';
 import { getLocalDb } from '../data/localDb';
 import { supabase } from '../data/supabase';
 import { DEFAULT_CURRENCY } from '../domain/currencies';
-import { AppError, AUTH_MESSAGES, toAppError, toAuthFailure } from '../domain/errors';
+import { AppError, toAppError, toAuthFailure } from '../domain/errors';
+import { googleIdToken, googleSignOut } from './google';
 import { forgetThisDevice } from './push';
+import { t } from '../i18n/t';
 
 type AuthState = {
   ready: boolean;
@@ -17,6 +19,8 @@ type AuthState = {
   sessionExpired: boolean;
   refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Google's account picker; false when the person cancelled. Creates the account on first use. */
+  signInWithGoogle: () => Promise<boolean>;
   signUp: (name: string, email: string, password: string) => Promise<{ needsVerification: boolean }>;
   verifySignup: (email: string, code: string) => Promise<void>;
   resendSignup: (email: string) => Promise<void>;
@@ -74,12 +78,12 @@ async function call<T extends { error: unknown }>(p: Promise<T>): Promise<T> {
 /** Re-checks the signed-in user's password before a sensitive change. */
 async function confirmPassword(email: string | undefined, password: string): Promise<void> {
   if (!email) {
-    throw new AuthFailureError('Sign in again, then try once more.');
+    throw new AuthFailureError(t('Sign in again, then try once more.'));
   }
   const { error } = await supabase().auth.signInWithPassword({ email, password });
   if (error) {
     const f = toAuthFailure(error);
-    throw new AuthFailureError(f.message === AUTH_MESSAGES.invalid_credentials ? 'Your current password is incorrect.' : f.message);
+    throw new AuthFailureError(f.code === 'invalid_credentials' ? t('Your current password is incorrect.') : f.message);
   }
 }
 
@@ -128,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       if (!cached) {
         // Offline on first launch: fall back to a minimal profile so the app stays usable.
-        setProfile({ id: userId, display_name: 'You', default_currency: DEFAULT_CURRENCY });
+        setProfile({ id: userId, display_name: t('You'), default_currency: DEFAULT_CURRENCY });
       }
       if (!(e instanceof AppError) || e.code !== 'NETWORK') {
         console.warn('profile refresh failed', toAppError(e).code);
@@ -150,6 +154,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refreshProfile,
       async signIn(email, password) {
         await call(supabase().auth.signInWithPassword({ email: email.trim(), password }));
+      },
+      async signInWithGoogle() {
+        const token = await googleIdToken();
+        if (!token) {
+          return false;
+        }
+        await call(supabase().auth.signInWithIdToken({ provider: 'google', token }));
+        return true;
       },
       async signUp(name, email, password) {
         const { data } = await call(
@@ -219,6 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await deleteMyAccount();
         // The server already dropped this account's tokens with the login.
         await forgetThisDevice();
+        await googleSignOut();
         signingOut.current = true;
         try {
           if (userId) {
@@ -237,6 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           // Before the session ends: only the signed-in user may remove their token.
           await forgetThisDevice();
+          await googleSignOut();
           if (userId) {
             await clearCache(await getLocalDb(), userId).catch(() => {});
           }

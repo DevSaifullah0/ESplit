@@ -10,6 +10,7 @@ import { fonts, minTouch, radius, space, type, useColors } from '../theme';
 import { Banner, Button, EmptyState, TextField } from './components';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
+import { t } from '../i18n/t';
 
 export function PhoneForm({ initial, onSaved }: { initial: MyPhone | null; onSaved: (phone: MyPhone | null) => void }) {
   const c = useColors();
@@ -45,7 +46,7 @@ export function PhoneForm({ initial, onSaved }: { initial: MyPhone | null; onSav
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
       <View style={styles.row}>
         <View style={styles.codeWrap}>
-          <Text style={[type.label, { color: c.textSecondary }]}>Country</Text>
+          <Text style={[type.label, { color: c.textSecondary }]}>{t('Country')}</Text>
           <Pressable
             onPress={() => {
               // A focused number field fights the sheet for first responder and
@@ -54,8 +55,8 @@ export function PhoneForm({ initial, onSaved }: { initial: MyPhone | null; onSav
               setPicking(true);
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Country code, ${country.name} ${code}`}
-            accessibilityHint="Opens the list of countries"
+            accessibilityLabel={`${t('Country code')}, ${country.name} ${code}`}
+            accessibilityHint={t('Opens the list of countries')}
             style={({ pressed }) => [styles.code, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
             <Text style={styles.flag}>{flag(country.iso)}</Text>
             <Text style={[type.body, { color: c.textPrimary, fontFamily: fonts.semibold }]}>{code}</Text>
@@ -66,25 +67,25 @@ export function PhoneForm({ initial, onSaved }: { initial: MyPhone | null; onSav
         </View>
         <View style={styles.flex}>
           <TextField
-            label="Phone number"
+            label={t('Phone number')}
             value={number}
             onChangeText={setNumber}
             placeholder="000 0000000"
             keyboardType="phone-pad"
             textContentType="telephoneNumber"
             autoComplete="tel"
-            error={number.trim() && !e164 ? 'Check the number.' : null}
+            error={number.trim() && !e164 ? t('Check the number.') : null}
           />
         </View>
       </View>
       <Button
-        label={initial ? 'Save number' : 'Add number'}
+        label={initial ? t('Save number') : t('Add number')}
         kind="secondary"
         disabled={!e164 || unchanged}
         busy={busy}
         onPress={() => e164 && submit({ country_code: code, phone_e164: e164 })}
       />
-      {initial ? <Button label="Remove number" kind="plain" disabled={busy} onPress={() => submit(null)} /> : null}
+      {initial ? <Button label={t('Remove number')} kind="plain" disabled={busy} onPress={() => submit(null)} /> : null}
       <CountryPicker
         visible={picking}
         selected={country.iso}
@@ -122,8 +123,8 @@ function CountryPicker({ visible, selected, onClose, onPick }: {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={() => setQ('')}>
       <View style={[styles.sheet, { backgroundColor: c.background }]}>
         <View style={styles.sheetHead}>
-          <Text style={[type.headline, { color: c.textPrimary }]} accessibilityRole="header">Country code</Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
+          <Text style={[type.headline, { color: c.textPrimary }]} accessibilityRole="header">{t('Country code')}</Text>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Close')} hitSlop={10}>
             <Icon name="close" color={c.textSecondary} size={22} />
           </Pressable>
         </View>
@@ -131,10 +132,10 @@ function CountryPicker({ visible, selected, onClose, onPick }: {
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Search country or code"
+            placeholder={t('Search country or code')}
             placeholderTextColor={c.textSecondary}
             autoCorrect={false}
-            accessibilityLabel="Search countries"
+            accessibilityLabel={t('Search countries')}
             style={[type.body, styles.search, { color: c.textPrimary, backgroundColor: c.surface, borderColor: c.border }]}
           />
         </View>
@@ -145,7 +146,7 @@ function CountryPicker({ visible, selected, onClose, onPick }: {
           initialNumToRender={20}
           contentContainerStyle={styles.listPad}
           ItemSeparatorComponent={Separator}
-          ListEmptyComponent={<EmptyState title="No match" body="Try a country name like Pakistan or a code like 92." />}
+          ListEmptyComponent={<EmptyState title={t('No match')} body={t('Try a country name like Pakistan or a code like 92.')} />}
           renderItem={({ item }) => {
             const on = item.iso === selected;
             return (

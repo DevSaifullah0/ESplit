@@ -22,6 +22,18 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.esplit.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>esplit</string>
+				<string>com.googleusercontent.apps.693298168089-qlijn8he9b5add7v1k4ntp5nt7d9qjr7</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
@@ -33,12 +45,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>ESplit uses a photo you choose as a group's picture.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To take a photo of a receipt for an expense.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>ESplit shows which of your contacts are already on ESplit so you can invite them to a group. Your contacts aren't uploaded or stored.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ESplit uses a photo you choose as a profile or group picture, or as a receipt.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>

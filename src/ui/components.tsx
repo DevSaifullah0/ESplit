@@ -45,11 +45,34 @@ import { haptic } from './haptics';
 import { Tappable } from './Tappable';
 import { Icon, IconName } from './Icon';
 import { LogoMark } from './Logo';
+import { t } from '../i18n/t';
 
 /** Space the floating tab bar occupies above the home indicator. */
 export const TAB_BAR_CLEARANCE = 112;
 
 // ---------------------------------------------------------------- layout
+
+/** The screen backdrop: a soft cream-to-mint wash in light mode, solid in dark. Sits behind a screen's content. */
+export function Backdrop({ children }: { children: React.ReactNode }) {
+  const c = useColors();
+  return (
+    <View style={[styles.flex, { backgroundColor: c.backdropBottom }]}>
+      {c.backdropTop !== c.backdropBottom ? (
+        <Svg style={StyleSheet.absoluteFill} accessible={false} pointerEvents="none">
+          <Defs>
+            <LinearGradient id="backdrop" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={c.backdropTop} />
+              <Stop offset="0.55" stopColor={c.backdropTop} stopOpacity={0.6} />
+              <Stop offset="1" stopColor={c.backdropBottom} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#backdrop)" />
+        </Svg>
+      ) : null}
+      {children}
+    </View>
+  );
+}
 
 export function Screen({
   children,
@@ -57,7 +80,6 @@ export function Screen({
   tabBar,
   ...rest
 }: ScrollViewProps & { contentStyle?: ViewStyle; tabBar?: boolean }) {
-  const c = useColors();
   const scroll = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const height = useRef(0);
@@ -110,7 +132,6 @@ export function Screen({
       <KeyboardAvoidingView style={styles.flex} behavior="padding" enabled={Platform.OS === 'android'} keyboardVerticalOffset={top}>
         <ScrollView
           ref={scroll}
-          style={{ backgroundColor: c.background }}
           contentContainerStyle={[
             { padding: space.lg, paddingBottom: tabBar ? TAB_BAR_CLEARANCE : space['5xl'], gap: space['2xl'] },
             contentStyle,
@@ -370,13 +391,13 @@ export function AvatarStack({ people, max = 4, size = 28, ring }: { people: { id
 /** Direction in words, never colour alone. */
 export function describeNet(net: bigint, currency: string, you: boolean): { text: string; tone: 'owe' | 'owed' | 'zero' } {
   if (net === 0n) {
-    return { text: you ? "You're settled up" : 'Settled up', tone: 'zero' };
+    return { text: you ? t("You're settled up") : t('Settled up'), tone: 'zero' };
   }
   const amount = formatMoney(net < 0n ? -net : net, currency);
   if (net > 0n) {
-    return { text: you ? `You're owed ${amount}` : `Gets back ${amount}`, tone: 'owed' };
+    return { text: you ? t("You're owed {amount}", { amount }) : t('Gets back {amount}', { amount }), tone: 'owed' };
   }
-  return { text: you ? `You owe ${amount}` : `Owes ${amount}`, tone: 'owe' };
+  return { text: you ? t('You owe {amount}', { amount }) : t('Owes {amount}', { amount }), tone: 'owe' };
 }
 
 export function toneColor(c: Colors, tone: 'owe' | 'owed' | 'zero') {
@@ -410,7 +431,7 @@ export function BalanceRail({
   const d = describeNet(net, currency, false);
   const frac = maxAbs === 0n ? 0 : Number((net * 1000n) / maxAbs) / 1000; // -1..1
   const est = useApprox(net, currency);
-  const label = `${name}${you ? ' (you)' : ''}${departed ? ', left the group' : ''}: ${d.text}${net !== 0n && est ? `, about ${est.slice(2)}` : ''}`;
+  const label = `${name}${you ? ` (${t('you')})` : ''}${departed ? `, ${t('left the group')}` : ''}: ${d.text}${net !== 0n && est ? `, ${t('about {amount}', { amount: est.slice(2) })}` : ''}`;
   // The bar grows out of the zero line and the avatar travels with its tip,
   // so the direction of each balance reads before the numbers do.
   const [w, setW] = useState(0);
@@ -466,9 +487,9 @@ export function RailLegend() {
   const c = useColors();
   return (
     <View style={styles.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Text style={[type.caption, { color: c.danger }]}>← owes</Text>
+      <Text style={[type.caption, { color: c.danger }]}>← {t('owes')}</Text>
       <Text style={[type.caption, styles.legendZero, { color: c.textSecondary }]}>0</Text>
-      <Text style={[type.caption, { color: c.success }]}>gets back →</Text>
+      <Text style={[type.caption, { color: c.success }]}>{t('gets back')} →</Text>
     </View>
   );
 }
@@ -649,7 +670,7 @@ export function TextField({
             <Pressable
               onPress={() => setRevealed(r => !r)}
               accessibilityRole="button"
-              accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+              accessibilityLabel={revealed ? t('Hide password') : t('Show password')}
               hitSlop={8}
               style={styles.reveal}>
               <Icon name={revealed ? 'eyeOff' : 'eye'} color={c.textSecondary} size={22} />
@@ -729,7 +750,7 @@ export function Segmented<T extends string>({
 }
 
 /** Horizontally scrolling single-choice chips (filters, currencies). */
-export function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Chips<T extends string>({ value, options, onChange, label }: { value: T | null; options: { value: T; label: string; icon?: IconName }[]; onChange: (v: T) => void; label: string }) {
   const c = useColors();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel={label}>
@@ -748,6 +769,7 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             style={[styles.chip, { backgroundColor: on ? c.primaryFill : c.surface, borderColor: on ? c.primaryFill : c.border }]}>
+            {o.icon ? <Icon name={o.icon} color={on ? c.onPrimary : c.textSecondary} size={16} /> : null}
             <Text style={[type.label, { color: on ? c.onPrimary : c.textPrimary }]}>{o.label}</Text>
           </Tappable>
         );
@@ -894,7 +916,7 @@ export function LoadMore({
   const c = useColors();
   if (loadingMore) {
     return (
-      <View style={styles.loadMore} accessible accessibilityRole="progressbar" accessibilityLabel={`Loading more ${label}`}>
+      <View style={styles.loadMore} accessible accessibilityRole="progressbar" accessibilityLabel={t('Loading more {items}', { items: label })}>
         <ActivityIndicator color={c.link} />
       </View>
     );
@@ -903,20 +925,19 @@ export function LoadMore({
     return (
       <View style={styles.loadMore}>
         <Text style={[type.footnote, styles.loadMoreText, { color: c.textSecondary }]}>{error.userMessage}</Text>
-        <Button label="Try again" kind="plain" icon="retry" onPress={loadMore} />
+        <Button label={t('Try again')} kind="plain" icon="retry" onPress={loadMore} />
       </View>
     );
   }
-  return more ? <Button label={`Show more ${label}`} kind="plain" onPress={loadMore} /> : null;
+  return more ? <Button label={t('Show more {items}', { items: label })} kind="plain" onPress={loadMore} /> : null;
 }
 
-export function Loading({ label = 'Loading' }: { label?: string }) {
-  const c = useColors();
+export function Loading({ label = t('Loading') }: { label?: string }) {
   const top = useSafeAreaInsets().top;
   return (
     <Reanimated.View
       entering={FadeIn.duration(200)}
-      style={[styles.loading, { backgroundColor: c.background, paddingTop: top + space.lg }]}
+      style={[styles.loading, { paddingTop: top + space.lg }]}
       accessible
       accessibilityLabel={label}
       accessibilityRole="progressbar">
@@ -961,7 +982,7 @@ export function ErrorState({
 }) {
   const c = useColors();
   return (
-    <View style={[styles.center, styles.errorState, { backgroundColor: c.background }]} accessibilityRole="alert">
+    <View style={[styles.center, styles.errorState]} accessibilityRole="alert">
       <View style={[styles.emptyBadge, { backgroundColor: c.surfaceMuted }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon name="alert" color={c.danger} size={28} />
       </View>
@@ -972,7 +993,7 @@ export function ErrorState({
       ) : null}
       <Text style={[type.body, styles.centerText, styles.measure, { color: title ? c.textSecondary : c.textPrimary }]}>{message}</Text>
       <View style={styles.errorActions}>
-        {onRetry ? <Button label="Try again" kind="secondary" icon="retry" onPress={onRetry} /> : null}
+        {onRetry ? <Button label={t('Try again')} kind="secondary" icon="retry" onPress={onRetry} /> : null}
         {secondaryLabel && onSecondary ? <Button label={secondaryLabel} kind="plain" onPress={onSecondary} /> : null}
       </View>
     </View>
@@ -1045,7 +1066,7 @@ const styles = StyleSheet.create({
   skRow: { alignItems: 'center', gap: space.md },
   skLines: { gap: space.sm },
   chips: { gap: space.sm },
-  chip: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: radius.full, borderWidth: 1, justifyContent: 'center' },
+  chip: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: radius.full, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs + 2 },
   check: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tag: { borderWidth: 1, borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 2 },
   dashed: { borderStyle: 'dashed' },

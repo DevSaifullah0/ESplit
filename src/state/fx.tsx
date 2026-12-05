@@ -10,6 +10,7 @@ import { DEFAULT_CURRENCY } from '../domain/currencies';
 import { convertMinor, parseRates, Rates } from '../domain/fx';
 import { formatMoney } from '../domain/money';
 import { useAuth } from './auth';
+import { t } from '../i18n/t';
 
 /** Ask for fresh rates at most this often (the source updates daily). */
 const REFRESH_MS = 60 * 60 * 1000;
@@ -118,5 +119,5 @@ export function useRateNote(currency: string): string | null {
     return null;
   }
   const day = new Date(rates.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  return `≈ ${home} at the ${day} market rate.`;
+  return t('≈ {currency} at the {date} market rate.', { currency: home, date: day });
 }

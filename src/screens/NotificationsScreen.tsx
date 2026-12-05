@@ -13,18 +13,19 @@ import { Enter } from '../ui/Motion';
 import { fonts, useColors } from '../theme';
 import { describeEvent } from './ActivityScreen';
 import { formatDay } from './groupData';
+import { t } from '../i18n';
 
 /** "Just now", "12m ago", "3h ago", then the date. */
 function when(iso: string, now = Date.now()): string {
   const mins = Math.floor((now - Date.parse(iso)) / 60000);
   if (mins < 1) {
-    return 'Just now';
+    return t('Just now');
   }
   if (mins < 60) {
-    return `${mins}m ago`;
+    return t('{count}m ago', { count: mins });
   }
   if (mins < 24 * 60) {
-    return `${Math.floor(mins / 60)}h ago`;
+    return t('{count}h ago', { count: Math.floor(mins / 60) });
   }
   return formatDay(iso);
 }
@@ -67,12 +68,12 @@ export function NotificationsScreen() {
   }, [userId, newest, since]);
 
   if (loading && !data) {
-    return <Loading label="Loading notifications" />;
+    return <Loading label={t('Loading notifications')} />;
   }
   if (!data) {
-    return <ErrorState message={error?.userMessage ?? 'Notifications could not be loaded.'} onRetry={refresh} secondaryLabel="Go back" onSecondary={() => nav.goBack()} />;
+    return <ErrorState message={error?.userMessage ?? t('Notifications could not be loaded.')} onRetry={refresh} secondaryLabel={t('Go back')} onSecondary={() => nav.goBack()} />;
   }
-  const nameOf = (id: string) => (id === userId ? 'You' : data.names[id] ?? olderNames[id] ?? 'A former member');
+  const nameOf = (id: string) => (id === userId ? t('You') : data.names[id] ?? olderNames[id] ?? t('A former member'));
   const theirs = pager.items.filter(e => e.actor_user_id !== userId);
   const cutoff = since ? Date.parse(since) : Infinity;
   const fresh = theirs.filter(e => Date.parse(e.created_at) > cutoff);
@@ -88,11 +89,11 @@ export function NotificationsScreen() {
       <Row
         title={describeEvent(e, nameOf)}
         titleStyle={unread ? styles.unread : undefined}
-        subtitle={`${e.group?.name ?? 'Group'} · ${when(e.created_at)}`}
+        subtitle={`${e.group?.name ?? t('Group')} · ${when(e.created_at)}`}
         left={<Avatar userId={e.actor_user_id} name={nameOf(e.actor_user_id)} size={36} />}
         right={unread ? <View style={[styles.dot, { backgroundColor: c.link }]} /> : undefined}
         onPress={() => open(e)}
-        accessibilityLabel={`${unread ? 'New. ' : ''}${describeEvent(e, nameOf)}, ${e.group?.name ?? 'Group'}, ${when(e.created_at)}`}
+        accessibilityLabel={`${unread ? `${t('New')}. ` : ''}${describeEvent(e, nameOf)}, ${e.group?.name ?? t('Group')}, ${when(e.created_at)}`}
       />
     </Enter>
   );
@@ -102,16 +103,16 @@ export function NotificationsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.link} />}
       onScroll={pager.onScroll}
       scrollEventThrottle={200}>
-      {error ? <Banner icon="offline" text={`${error.userMessage} Showing saved data.`} /> : null}
+      {error ? <Banner icon="offline" text={`${error.userMessage} ${t('Showing saved data.')}`} /> : null}
       {theirs.length === 0 ? (
-        <EmptyState icon="bell" title="No notifications yet" body="You'll see what others add to your groups." />
+        <EmptyState icon="bell" title={t('No notifications yet')} body={t("You'll see what others add to your groups.")} />
       ) : (
         <>
-          {fresh.length ? <Section title="New">{fresh.map((e, i) => row(e, i, true))}</Section> : null}
-          {earlier.length ? <Section title={fresh.length ? 'Earlier' : undefined}>{earlier.map((e, i) => row(e, fresh.length + i, false))}</Section> : null}
+          {fresh.length ? <Section title={t('New')}>{fresh.map((e, i) => row(e, i, true))}</Section> : null}
+          {earlier.length ? <Section title={fresh.length ? t('Earlier') : undefined}>{earlier.map((e, i) => row(e, fresh.length + i, false))}</Section> : null}
         </>
       )}
-      <LoadMore {...pager} label="notifications" />
+      <LoadMore {...pager} label={t('notifications')} />
     </Screen>
   );
 }

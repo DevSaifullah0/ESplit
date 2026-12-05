@@ -3,12 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../state/auth';
 import { space, type, useColors } from '../theme';
 import { Button, TextField } from './components';
+import { richParts, t } from '../i18n/t';
 
 const MIN_PASSWORD = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function message(e: unknown): string {
-  return e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.';
+  return e instanceof Error && e.message ? e.message : t('Something went wrong. Try again.');
 }
 
 function FormError({ text }: { text: string | null }) {
@@ -24,7 +25,7 @@ function Actions({ onCancel, submit }: { onCancel: () => void; submit: React.Rea
   return (
     <View style={styles.actions}>
       <View style={styles.flex}>
-        <Button label="Cancel" kind="secondary" onPress={onCancel} />
+        <Button label={t('Cancel')} kind="secondary" onPress={onCancel} />
       </View>
       <View style={styles.flex}>{submit}</View>
     </View>
@@ -58,30 +59,30 @@ export function PasswordForm({ onDone, onCancel }: { onDone: () => void; onCance
 
   return (
     <View style={styles.form}>
-      <TextField label="Current password" value={current} onChangeText={setCurrent} secureTextEntry secureToggle autoComplete="current-password" textContentType="password" autoFocus />
+      <TextField label={t('Current password')} value={current} onChangeText={setCurrent} secureTextEntry secureToggle autoComplete="current-password" textContentType="password" autoFocus />
       <TextField
-        label="New password"
+        label={t('New password')}
         value={next}
         onChangeText={setNext}
         secureTextEntry
         secureToggle
         autoComplete="new-password"
         textContentType="newPassword"
-        helper={`At least ${MIN_PASSWORD} characters.`}
-        error={tooShort ? `Use at least ${MIN_PASSWORD} characters.` : null}
+        helper={t('At least {count} characters.', { count: MIN_PASSWORD })}
+        error={tooShort ? t('Use at least {count} characters.', { count: MIN_PASSWORD }) : null}
       />
       <TextField
-        label="Confirm new password"
+        label={t('Confirm new password')}
         value={again}
         onChangeText={setAgain}
         secureTextEntry
         secureToggle
         autoComplete="new-password"
         textContentType="newPassword"
-        error={mismatch ? "Passwords don't match." : null}
+        error={mismatch ? t("Passwords don't match.") : null}
       />
       <FormError text={error} />
-      <Actions onCancel={onCancel} submit={<Button label="Change password" disabled={!ready} busy={busy} onPress={submit} />} />
+      <Actions onCancel={onCancel} submit={<Button label={t('Change password')} disabled={!ready} busy={busy} onPress={submit} />} />
     </View>
   );
 }
@@ -116,12 +117,14 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
     return (
       <View style={styles.form}>
         <Text style={[type.callout, { color: c.textSecondary }]}>
-          We sent a 6-digit code to <Text style={{ color: c.textPrimary }}>{sentTo}</Text>. Enter it to finish. Until then you still sign in with {currentEmail}.
+          {richParts(t('We sent a 6-digit code to [{email}]. Enter it to finish. Until then you still sign in with {current}.', { email: sentTo, current: currentEmail })).map((p, i) =>
+            typeof p === 'string' ? p : <Text key={i} style={{ color: c.textPrimary }}>{p.text}</Text>,
+          )}
         </Text>
         <TextField
-          label="Code"
+          label={t('Code')}
           value={code}
-          onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))}
+          onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))}
           keyboardType="number-pad"
           autoComplete="one-time-code"
           textContentType="oneTimeCode"
@@ -132,7 +135,7 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
           onCancel={onCancel}
           submit={
             <Button
-              label="Confirm"
+              label={t('Confirm')}
               disabled={code.length !== 6 || busy}
               busy={busy}
               onPress={() => run(async () => {
@@ -142,7 +145,7 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
             />
           }
         />
-        <Button label="Send a new code" kind="plain" disabled={busy} onPress={() => run(() => requestEmailChange(password, sentTo))} />
+        <Button label={t('Send a new code')} kind="plain" disabled={busy} onPress={() => run(() => requestEmailChange(password, sentTo))} />
       </View>
     );
   }
@@ -150,7 +153,7 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
   return (
     <View style={styles.form}>
       <TextField
-        label="New email"
+        label={t('New email')}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -159,10 +162,10 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
         autoComplete="email"
         textContentType="emailAddress"
         autoFocus
-        error={badEmail ? 'Enter a valid email address.' : same ? 'This is already your email.' : null}
+        error={badEmail ? t('Enter a valid email address.') : same ? t('This is already your email.') : null}
       />
       <TextField
-        label="Current password"
+        label={t('Current password')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -175,7 +178,7 @@ export function EmailForm({ currentEmail, onDone, onCancel }: { currentEmail: st
         onCancel={onCancel}
         submit={
           <Button
-            label="Send code"
+            label={t('Send code')}
             disabled={!trimmed || badEmail || same || !password || busy}
             busy={busy}
             onPress={() => run(async () => {

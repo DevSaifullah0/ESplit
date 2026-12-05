@@ -24,6 +24,7 @@ import { Lockup } from '../ui/Logo';
 import { easeOut, useReducedMotion } from '../ui/Motion';
 import { BalanceRail, Button, Avatar, RailLegend, Tag } from '../ui/components';
 import { fonts, minTouch, radius, shadows, space, tabular, type, useColors } from '../theme';
+import { t, tk } from '../i18n';
 
 const ALEX = { id: 'demo-alex', name: 'Alex' };
 const SAM = { id: 'demo-sam', name: 'Sam' };
@@ -50,8 +51,8 @@ function SplitExample() {
     <Board>
       <View style={styles.boardHead}>
         <View style={{ flex: 1 }}>
-          <Text style={[type.headline, { color: c.textPrimary }]}>Dinner</Text>
-          <Text style={[type.footnote, { color: c.textSecondary }]}>Paid by Alex · split equally</Text>
+          <Text style={[type.headline, { color: c.textPrimary }]}>{t('Dinner')}</Text>
+          <Text style={[type.footnote, { color: c.textSecondary }]}>{t('Paid by {name} · split equally', { name: ALEX.name })}</Text>
         </View>
         <Text style={[type.headline, tabular, { color: c.textPrimary }]}>{formatMoney(10000n, CUR)}</Text>
       </View>
@@ -64,7 +65,7 @@ function SplitExample() {
       ))}
       <View style={[styles.line, { borderTopColor: c.border }]}>
         <Icon name="check" color={c.success} size={18} />
-        <Text style={[type.footnote, { color: c.textSecondary, flex: 1 }]}>Shares add up to {formatMoney(10000n, CUR)}</Text>
+        <Text style={[type.footnote, { color: c.textSecondary, flex: 1 }]}>{t('Shares add up to {amount}', { amount: formatMoney(10000n, CUR) })}</Text>
       </View>
     </Board>
   );
@@ -89,7 +90,7 @@ function SettleExample() {
   return (
     <Board>
       <View style={styles.boardHead}>
-        <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold, flex: 1 }]}>Suggested payment</Text>
+        <Text style={[type.footnote, { color: c.textSecondary, fontFamily: fonts.semibold, flex: 1 }]}>{t('Suggested payment')}</Text>
       </View>
       <View style={styles.transfer}>
         <Avatar userId={SAM.id} name={SAM.name} size={36} />
@@ -101,17 +102,17 @@ function SettleExample() {
               <Icon name="chevron" color={c.rail} size={18} />
             </View>
           </View>
-          <Text style={[type.footnote, { color: c.textSecondary }]}>Sam pays Alex</Text>
+          <Text style={[type.footnote, { color: c.textSecondary }]}>{t('{from} pays {to}', { from: SAM.name, to: ALEX.name })}</Text>
         </View>
         <Avatar userId={ALEX.id} name={ALEX.name} size={36} />
       </View>
       <View style={[styles.line, { borderTopColor: c.border }]}>
         <Icon name="offline" color={c.textSecondary} size={20} />
         <View style={{ flex: 1 }}>
-          <Text style={[type.body, { color: c.textPrimary }]}>Taxi</Text>
+          <Text style={[type.body, { color: c.textPrimary }]}>{t('Taxi')}</Text>
           <Text style={[type.footnote, tabular, { color: c.textSecondary }]}>{formatMoney(1800n, CUR)} · added offline</Text>
         </View>
-        <Tag label="Waiting to sync" tone="pending" />
+        <Tag label={t('Waiting to sync')} tone="pending" />
       </View>
     </Board>
   );
@@ -120,20 +121,20 @@ function SettleExample() {
 const STEPS = [
   {
     key: 'split',
-    title: 'Add it while you’re still at the table',
-    body: 'Enter what you paid, then split it equally or by exact amounts. Shares always add up to the last cent.',
+    title: tk('Add it while you’re still at the table'),
+    body: tk('Enter what you paid, then split it equally or by exact amounts. Shares always add up to the last cent.'),
     Art: SplitExample,
   },
   {
     key: 'board',
-    title: 'See who owes whom at a glance',
-    body: 'Everyone gets a balance line. Left of zero owes, right of zero gets back, and every balance is written out too.',
+    title: tk('See who owes whom at a glance'),
+    body: tk('Everyone gets a balance line. Left of zero owes, right of zero gets back, and every balance is written out too.'),
     Art: BoardExample,
   },
   {
     key: 'settle',
-    title: 'Settle up, even offline',
-    body: 'Record cash or bank payments and balances update. ESplit keeps the record; it never moves money. Anything you add offline syncs when you’re back.',
+    title: tk('Settle up, even offline'),
+    body: tk('Record cash or bank payments and balances update. ESplit keeps the record; it never moves money. Anything you add offline syncs when you’re back.'),
     Art: SettleExample,
   },
 ] as const;
@@ -170,9 +171,9 @@ function Page({ step, active, width }: { step: Step; active: boolean; width: num
       </Animated.View>
       <Animated.View style={[styles.copy, { opacity: copy, transform: [{ translateY: travel(copy, 12) }] }]}>
         <Text style={[styles.title, { color: c.textPrimary }]} accessibilityRole="header">
-          {step.title}
+          {t(step.title)}
         </Text>
-        <Text style={[type.body, { color: c.textSecondary }]}>{step.body}</Text>
+        <Text style={[type.body, { color: c.textSecondary }]}>{t(step.body)}</Text>
       </Animated.View>
     </View>
   );
@@ -221,7 +222,7 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
       const reduce = await AccessibilityInfo.isReduceMotionEnabled();
       list.current?.scrollToIndex({ index: i, animated: !reduce });
       setIndex(i);
-      AccessibilityInfo.announceForAccessibility(`Step ${i + 1} of ${STEPS.length}. ${STEPS[i].title}`);
+      AccessibilityInfo.announceForAccessibility(`${t('Step {step} of {total}', { step: i + 1, total: STEPS.length })}. ${t(STEPS[i].title)}`);
     },
     [],
   );
@@ -239,10 +240,10 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
           <Pressable
             onPress={() => finish('Welcome')}
             accessibilityRole="button"
-            accessibilityLabel="Skip introduction"
+            accessibilityLabel={t('Skip introduction')}
             hitSlop={8}
             style={styles.skip}>
-            <Text style={[type.headline, { color: c.link }]}>Skip</Text>
+            <Text style={[type.headline, { color: c.link }]}>{t('Skip')}</Text>
           </Pressable>
         ) : (
           <View style={styles.skip} />
@@ -263,18 +264,18 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
       />
 
       <View style={styles.bottom}>
-        <View style={styles.dots} accessible accessibilityLabel={`Step ${index + 1} of ${STEPS.length}`}>
+        <View style={styles.dots} accessible accessibilityLabel={t('Step {step} of {total}', { step: index + 1, total: STEPS.length })}>
           {STEPS.map((st, i) => (
             <Dot key={st.key} on={i === index} />
           ))}
         </View>
         {last ? (
           <>
-            <Button label="Get started" onPress={() => finish('SignUp')} />
-            <Button label="I already have an account" kind="plain" onPress={() => finish('SignIn')} />
+            <Button label={t('Get started')} onPress={() => finish('SignUp')} />
+            <Button label={t('I already have an account')} kind="plain" onPress={() => finish('SignIn')} />
           </>
         ) : (
-          <Button label="Next" onPress={() => goTo(index + 1)} />
+          <Button label={t('Next')} onPress={() => goTo(index + 1)} />
         )}
       </View>
     </SafeAreaView>

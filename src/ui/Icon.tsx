@@ -6,7 +6,8 @@ export type IconName =
   | 'plus' | 'chevron' | 'users' | 'list' | 'person' | 'offline' | 'alert'
   | 'check' | 'share' | 'close' | 'retry' | 'settings' | 'swap' | 'trash' | 'edit' | 'link'
   | 'home' | 'chart' | 'search' | 'sun' | 'moon' | 'device' | 'arrowUp' | 'arrowDown' | 'clock' | 'logout'
-  | 'wallet' | 'calendar' | 'cloud' | 'eye' | 'eyeOff' | 'mail' | 'lock' | 'back' | 'camera' | 'bell';
+  | 'wallet' | 'calendar' | 'cloud' | 'eye' | 'eyeOff' | 'mail' | 'lock' | 'back' | 'camera' | 'bell'
+  | 'food' | 'cart' | 'car' | 'plane' | 'bolt' | 'bag' | 'ticket' | 'heart' | 'gift' | 'tag' | 'receipt' | 'message' | 'globe';
 
 const paths: Record<IconName, React.ReactNode> = {
   home: <Path d="M3.5 10.5L12 3.5l8.5 7M5.5 9v11h13V9M10 20v-6h4v6" />,
@@ -86,6 +87,41 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   edit: <Path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   link: <Path d="M10 14a4.5 4.5 0 006.4 0l3-3a4.5 4.5 0 00-6.4-6.4l-1 1M14 10a4.5 4.5 0 00-6.4 0l-3 3a4.5 4.5 0 006.4 6.4l1-1" />,
+  food: <Path d="M7 3.5V10a2 2 0 002 2v8.5M5 3.5v5M9 3.5v5M17 20.5V3.5c-2 1.5-3 4-3 7.5h3" />,
+  cart: (
+    <>
+      <Path d="M3 4.5h2.5l2 10.5h10l2-7.5H7" />
+      <Circle cx={9} cy={19} r={1.25} />
+      <Circle cx={16.5} cy={19} r={1.25} />
+    </>
+  ),
+  car: (
+    <>
+      <Path d="M4 16.5v-4l2-5h12l2 5v4M4 12.5h16M4 16.5h16" />
+      <Circle cx={7.5} cy={16.5} r={1.75} />
+      <Circle cx={16.5} cy={16.5} r={1.75} />
+    </>
+  ),
+  plane: <Path d="M21 3l-7.5 18-3-7.5L3 10.5 21 3zM10.5 13.5L21 3" />,
+  bolt: <Path d="M13 2.5L5 13.5h6l-1 8 8-11h-6l1-8z" />,
+  bag: <Path d="M5 8h14l-1 12.5H6L5 8zM9 8V6.5a3 3 0 016 0V8" />,
+  ticket: <Path d="M3.5 7.5h17v3a1.5 1.5 0 000 3v3h-17v-3a1.5 1.5 0 000-3v-3zM14 7.5v9" />,
+  heart: <Path d="M12 20s-7.5-4.5-7.5-10A4 4 0 0112 7.5 4 4 0 0119.5 10c0 5.5-7.5 10-7.5 10z" />,
+  gift: <Path d="M4 9h16v3H4V9zM5.5 12v8.5h13V12M12 9v11.5M12 9c-1.5-3-5.5-3.5-5.5-1S12 9 12 9zm0 0c1.5-3 5.5-3.5 5.5-1S12 9 12 9z" />,
+  tag: (
+    <>
+      <Path d="M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5-8.5-8.5z" />
+      <Circle cx={8} cy={8.5} r={1.25} />
+    </>
+  ),
+  receipt: <Path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21V3zM9 8h6M9 12h6M9 16h3" />,
+  message: <Path d="M4 5.5h16v11H9l-5 4v-15zM8 10h8M8 13h5" />,
+  globe: (
+    <>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z" />
+    </>
+  ),
 };
 
 export function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {

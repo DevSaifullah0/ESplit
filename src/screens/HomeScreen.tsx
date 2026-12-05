@@ -31,11 +31,12 @@ import { fonts, radius, shadows, space, tabular, type, useColors } from '../them
 import { describeEvent } from './ActivityScreen';
 import { Totals, totalsByCurrency } from '../domain/insights';
 import { formatDay } from './groupData';
+import { t } from '../i18n';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 function greeting(d = new Date()) {
   const h = d.getHours();
-  return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return h < 5 ? t('Good evening') : h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 }
 
 function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackCurrency: string }) {
@@ -68,8 +69,8 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
   const headline = net === 0n ? formatMoney(0n, main.currency) : formatMoney(net < 0n ? -net : net, main.currency);
   return (
     <GradientCard>
-      <View accessible accessibilityLabel={`Overall balance. ${d.text}. You owe ${formatMoney(main.owe, main.currency)}. You're owed ${formatMoney(main.owed, main.currency)}.`}>
-        <Text style={[type.label, { color: c.onHeroSecondary }]}>Overall balance</Text>
+      <View accessible accessibilityLabel={t("Overall balance. {status}. You owe {owe}. You're owed {owed}.", { status: d.text, owe: formatMoney(main.owe, main.currency), owed: formatMoney(main.owed, main.currency) })}>
+        <Text style={[type.label, { color: c.onHeroSecondary }]}>{t('Overall balance')}</Text>
         {/* Keyed on the figure: a new balance fades in whole; no in-between amounts are ever shown. */}
         <ReAnimated.Text
           key={headline}
@@ -81,13 +82,13 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
         </ReAnimated.Text>
         {net !== 0n ? <Approx minor={net} currency={main.currency} color={c.onHeroSecondary} style={type.callout} /> : null}
         <Text style={[type.callout, { color: net > 0n ? c.heroOwed : net < 0n ? c.heroOwe : c.onHeroSecondary, fontFamily: fonts.semibold }]}>
-          {net > 0n ? 'In your favour' : net < 0n ? 'You owe overall' : "You're all settled up"}
+          {net > 0n ? t('In your favour') : net < 0n ? t('You owe overall') : t("You're all settled up")}
         </Text>
         <View style={[styles.heroSplit, { borderTopColor: '#FFFFFF1F' }]}>
           <View style={styles.flex}>
             <View style={styles.heroLabel}>
               <Icon name="arrowUp" color={c.heroOwe} size={16} />
-              <Text style={[type.caption, { color: c.onHeroSecondary }]}>You owe</Text>
+              <Text style={[type.caption, { color: c.onHeroSecondary }]}>{t('You owe')}</Text>
             </View>
             <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(main.owe, main.currency)}
@@ -98,7 +99,7 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
           <View style={styles.flex}>
             <View style={styles.heroLabel}>
               <Icon name="arrowDown" color={c.heroOwed} size={16} />
-              <Text style={[type.caption, { color: c.onHeroSecondary }]}>You're owed</Text>
+              <Text style={[type.caption, { color: c.onHeroSecondary }]}>{t("You're owed")}</Text>
             </View>
             <Text style={[type.headline, tabular, { color: c.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(main.owed, main.currency)}
@@ -121,13 +122,13 @@ function BalanceHero({ totals, fallbackCurrency }: { totals: Totals[]; fallbackC
       ) : null}
       {others.length ? (
         <Text style={[type.footnote, tabular, { color: c.onHeroSecondary }]}>
-          Also{' '}
+          {t('Also')}{' '}
           {others
-            .map(t => {
-              const n = t.owed - t.owe;
-              const est = approx(n, t.currency, fx);
-              const amount = `${formatMoney(n > 0n ? n : -n, t.currency)}${est ? ` (${est})` : ''}`;
-              return n > 0n ? `${amount} owed to you` : `${amount} you owe`;
+            .map(x => {
+              const n = x.owed - x.owe;
+              const est = approx(n, x.currency, fx);
+              const amount = `${formatMoney(n > 0n ? n : -n, x.currency)}${est ? ` (${est})` : ''}`;
+              return n > 0n ? t('{amount} owed to you', { amount }) : t('{amount} you owe', { amount });
             })
             .join(' · ')}
         </Text>
@@ -158,7 +159,7 @@ function GroupRow({ g, onPress }: { g: GroupSummary; onPress: () => void }) {
           <Icon name={first.tone === 'owe' ? 'arrowUp' : first.tone === 'owed' ? 'arrowDown' : 'check'} color={tone} size={14} />
           <Text style={[type.footnote, tabular, styles.flex, { color: tone, fontFamily: fonts.semibold }]} numberOfLines={1}>
             {first.text}
-            {lines.length > 1 ? ` +${lines.length - 1} more` : ''}
+            {lines.length > 1 ? ` ${t('+{count} more', { count: lines.length - 1 })}` : ''}
           </Text>
         </View>
         {toMinor(lines[0].net_minor) !== 0n ? <Approx minor={toMinor(lines[0].net_minor)} currency={lines[0].currency} /> : null}
@@ -180,7 +181,7 @@ function NotificationBell({ count, onPress }: { count: number; onPress: () => vo
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={count > 0 ? `Notifications, ${count} new` : 'Notifications'}
+      accessibilityLabel={count > 0 ? t('Notifications, {count} new', { count }) : t('Notifications')}
       hitSlop={4}
       style={({ pressed }) => [styles.bell, shadows.sm, { backgroundColor: c.surface, borderColor: c.border }, pressed && styles.pressed]}>
       <Icon name="bell" color={c.textPrimary} size={22} />
@@ -209,7 +210,7 @@ export function HomeScreen() {
   const firstName = profile?.display_name?.trim().split(/\s+/)[0];
 
   if (groupsRes.loading && !groupsRes.data) {
-    return <Loading label="Loading your balances" />;
+    return <Loading label={t('Loading your balances')} />;
   }
   if (groupsRes.error && !groupsRes.data) {
     return <ErrorState message={groupsRes.error.userMessage} onRetry={groupsRes.refresh} />;
@@ -219,24 +220,24 @@ export function HomeScreen() {
     await Promise.all([groupsRes.refresh(), activityRes.refresh()]);
   };
   const events = activityRes.data?.events.slice(0, 4) ?? [];
-  const nameOf = (id: string) => (id === userId ? 'You' : activityRes.data?.names[id] ?? 'A former member');
+  const nameOf = (id: string) => (id === userId ? t('You') : activityRes.data?.names[id] ?? t('A former member'));
 
   return (
     <TabScreen
       eyebrow={greeting()}
-      title={firstName ?? 'Welcome'}
+      title={firstName ?? t('Welcome')}
       right={
         <View style={styles.headActions}>
           <ThemeSwitch />
           <NotificationBell count={unread} onPress={() => nav.navigate('Notifications')} />
-          <Pressable onPress={() => nav.navigate('Profile')} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8}>
+          <Pressable onPress={() => nav.navigate('Profile')} accessibilityRole="button" accessibilityLabel={t('Profile')} hitSlop={8}>
             <Avatar userId={userId ?? 'me'} name={profile?.display_name ?? '?'} size={44} ring={c.surface} photo={profile?.avatar_url} />
           </Pressable>
         </View>
       }
       refreshControl={<RefreshControl refreshing={groupsRes.refreshing} onRefresh={refresh} tintColor={c.link} />}>
       <SyncBanner />
-      {groupsRes.error ? <Banner icon="offline" text={`${groupsRes.error.userMessage} Showing saved data.`} /> : null}
+      {groupsRes.error ? <Banner icon="offline" text={`${groupsRes.error.userMessage} ${t('Showing saved data.')}`} /> : null}
 
       <Enter>
         <BalanceHero totals={totals} fallbackCurrency={profile?.default_currency ?? DEFAULT_CURRENCY} />
@@ -245,10 +246,10 @@ export function HomeScreen() {
       <View style={styles.actions}>
         {(
           [
-            ['plus', 'Add expense', () => start('expense')],
-            ['swap', 'Settle up', () => start('settle')],
-            ['users', 'New group', () => nav.navigate('CreateGroup')],
-            ['link', 'Join', () => nav.navigate('JoinGroup')],
+            ['plus', t('Add expense'), () => start('expense')],
+            ['swap', t('Settle up'), () => start('settle')],
+            ['users', t('New group'), () => nav.navigate('CreateGroup')],
+            ['link', t('Join'), () => nav.navigate('JoinGroup')],
           ] as const
         ).map(([icon, label, go], i) => (
           <Enter key={label} index={i + 1} style={styles.flex}>
@@ -259,13 +260,13 @@ export function HomeScreen() {
 
       {active.length === 0 ? (
         <Card padded>
-          <EmptyState title="Start your first group" body="For a trip, your flat or a dinner.">
-            <Button label="Create a group" icon="plus" onPress={() => nav.navigate('CreateGroup')} />
+          <EmptyState title={t('Start your first group')} body={t('For a trip, your flat or a dinner.')}>
+            <Button label={t('Create a group')} icon="plus" onPress={() => nav.navigate('CreateGroup')} />
           </EmptyState>
         </Card>
       ) : (
         <View>
-          <SectionHeader title="Your groups" action="See all" onAction={() => nav.navigate('Tabs', { screen: 'Groups' } as never)} />
+          <SectionHeader title={t('Your groups')} action={t('See all')} onAction={() => nav.navigate('Tabs', { screen: 'Groups' } as never)} />
           {/* Every group, top to bottom. Past four, the list scrolls vertically in place. */}
           <ScrollView
             style={active.length > GROUPS_VISIBLE ? { maxHeight: GROUP_ROW_H * GROUPS_VISIBLE + space.sm * (GROUPS_VISIBLE - 1) + GROUP_ROW_H / 2 } : undefined}
@@ -273,7 +274,7 @@ export function HomeScreen() {
             scrollEnabled={active.length > GROUPS_VISIBLE}
             nestedScrollEnabled
             showsVerticalScrollIndicator={active.length > GROUPS_VISIBLE}
-            accessibilityLabel="Your groups">
+            accessibilityLabel={t('Your groups')}>
             {active.map((g, i) => (
               <Enter key={g.id} index={i < 6 ? i + 3 : 0}>
                 <GroupRow g={g} onPress={() => nav.navigate('Group', { groupId: g.id, name: g.name })} />
@@ -284,12 +285,12 @@ export function HomeScreen() {
       )}
 
       {events.length ? (
-        <Section title="Recent activity" action="See all" onAction={() => nav.navigate('Activity')}>
+        <Section title={t('Recent activity')} action={t('See all')} onAction={() => nav.navigate('Activity')}>
           {events.map((e, i) => (
             <Enter key={e.id} index={i + 5}>
               <Row
                 title={describeEvent(e, nameOf)}
-                subtitle={`${e.group?.name ?? 'Group'} · ${formatDay(e.created_at)}`}
+                subtitle={`${e.group?.name ?? t('Group')} · ${formatDay(e.created_at)}`}
                 left={<Avatar userId={e.actor_user_id} name={nameOf(e.actor_user_id)} size={32} />}
                 onPress={() =>
                   e.entity_type === 'expense'
@@ -302,7 +303,7 @@ export function HomeScreen() {
         </Section>
       ) : activityRes.error && active.length ? (
         // Balances loaded but the activity feed didn't: say so instead of silently hiding it.
-        <Banner icon="alert" text="Recent activity couldn't be loaded." action="Retry" onAction={activityRes.refresh} />
+        <Banner icon="alert" text={t("Recent activity couldn't be loaded.")} action={t('Retry')} onAction={activityRes.refresh} />
       ) : null}
     </TabScreen>
   );
