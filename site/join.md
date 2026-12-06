@@ -1,18 +1,21 @@
 ---
 title: Join a group on ESplit
 permalink: /join/
+kind: invite
 ---
+
+<div class="invite" markdown="1">
 
 # Join a group on ESplit
 
 <p id="status">Opening ESplit…</p>
 
-<p><a id="open" href="#" style="display:none;font-weight:600">Open in ESplit</a></p>
+<p><a id="open" class="btn" href="#" style="display:none">Open in ESplit</a></p>
 
 <div id="manual" style="display:none">
   <p>If ESplit didn't open, install it, then open <strong>Groups → Join</strong> and paste this code:</p>
-  <p><code id="code" style="word-break:break-all;user-select:all"></code></p>
-  <p><button id="copy" type="button">Copy code</button></p>
+  <code id="code"></code>
+  <p><button id="copy" class="btn secondary" type="button">Copy code</button></p>
 </div>
 
 <script>
@@ -27,7 +30,7 @@ permalink: /join/
     var app = 'esplit://join/' + code;
     var open = document.getElementById('open');
     open.href = app;
-    open.style.display = 'inline';
+    open.style.display = 'inline-flex';
     document.getElementById('code').textContent = code;
     document.getElementById('copy').onclick = function () {
       navigator.clipboard && navigator.clipboard.writeText(code).then(function () {
@@ -41,3 +44,5 @@ permalink: /join/
     }, 1500);
   })();
 </script>
+
+</div>

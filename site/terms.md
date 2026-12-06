@@ -5,7 +5,7 @@ permalink: /terms/
 
 # ESplit Terms of Service
 
-**Effective date:** 4 December 2026
+**Effective date:** 7 December 2026
 
 ESplit is provided by Saifullah Shaikh, an individual developer in Pakistan ("we", "us"). Contact: saifullahshaikh634@gmail.com.
 
@@ -20,7 +20,7 @@ ESplit never moves money. Recording a payment only notes that it happened outsid
 ## 2. Your account
 
 - You must be at least 13 years old, or older if the law where you live requires it.
-- Use a real email address and keep your password private. You are responsible for what happens on your account.
+- Use a real email address and keep your password (or your Google account) secure. You are responsible for what happens on your account.
 - One person per account.
 
 ## 3. Groups and shared records
@@ -28,6 +28,7 @@ ESplit never moves money. Recording a payment only notes that it happened outsid
 - Anyone in a group can add, edit and delete its expenses and payments, and everyone in it can see them. Only invite people you trust.
 - Edits and deletions are kept in the group's history.
 - Amounts are only as accurate as what members enter. Check entries before settling up. Currency conversions are estimates, for reference only.
+- Group admins can change a group's name, photo and currency. Changing the currency relabels every amount in the group; it does not convert them at an exchange rate.
 
 ## 4. Acceptable use
 

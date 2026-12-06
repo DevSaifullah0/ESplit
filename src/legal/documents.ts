@@ -7,7 +7,7 @@ export type LegalSection = { heading: string; blocks: LegalBlock[] };
 export type LegalDoc = { title: string; effective: string; intro: LegalBlock[]; sections: LegalSection[] };
 
 export const SUPPORT_EMAIL = 'saifullahshaikh634@gmail.com';
-const EFFECTIVE = '4 December 2026';
+const EFFECTIVE = '7 December 2026';
 
 export const privacyPolicy: LegalDoc = {
   title: 'Privacy Policy',
@@ -23,11 +23,12 @@ export const privacyPolicy: LegalDoc = {
         {
           list: [
             'Email address and password: to create your account and sign you in. Passwords are stored only as a secure hash.',
+            'If you continue with Google: your name, email address and profile photo from your Google account. We never see your Google password.',
             'Name: shown to people in your groups.',
             'Profile photo (optional): shown only to people who share a group with you.',
             'Phone number (optional): lets friends who already have your number find you. It is never shown to other users.',
             'Groups, expenses, splits, payments and notes you enter: this is the service. Everyone in a group can see that group\'s entries.',
-            'Group photos (optional): shown to members of that group.',
+            'Group photos and receipt photos (optional): shown only to members of that group. ESplit asks for camera or photo access only when you choose to add one.',
             'A notification token: an ID from Google Firebase that lets us send notifications to your phone. It is removed when you sign out or delete your account.',
           ],
         },
@@ -42,7 +43,7 @@ export const privacyPolicy: LegalDoc = {
     {
       heading: 'Notifications',
       blocks: [
-        'When someone adds an expense to one of your groups, we send a notification with the group name, who added it, the title and the amount. It is delivered through Google Firebase Cloud Messaging. You can turn notifications off in your phone\'s settings.',
+        'When someone adds an expense to one of your groups, or records a payment that involves you, we send a notification with the group name, who did it, the title and the amount. It is delivered through Google Firebase Cloud Messaging. You can turn each kind off in Settings → Notifications, or turn all of them off in your phone\'s settings.',
       ],
     },
     {
@@ -54,7 +55,8 @@ export const privacyPolicy: LegalDoc = {
       blocks: [
         {
           list: [
-            'Supabase stores your account and group data, on servers in Mumbai, India, and sends sign-in and verification emails.',
+            'Supabase stores your account, group data and photos, on servers in Mumbai, India, and sends sign-in and verification emails.',
+            'Google Sign-In, if you choose Continue with Google.',
             'Google Firebase Cloud Messaging delivers notifications.',
             'open.er-api.com provides exchange rates for the approximate conversions in the app. The app sends only a currency code, though like any web request it sees your IP address.',
             'Your email app, if you tap Contact support.',
@@ -133,7 +135,7 @@ export const termsOfService: LegalDoc = {
         {
           list: [
             'You must be at least 13 years old, or older if the law where you live requires it.',
-            'Use a real email address and keep your password private. You are responsible for what happens on your account.',
+            'Use a real email address and keep your password (or your Google account) secure. You are responsible for what happens on your account.',
             'One person per account.',
           ],
         },
@@ -147,6 +149,7 @@ export const termsOfService: LegalDoc = {
             'Anyone in a group can add, edit and delete its expenses and payments, and everyone in it can see them. Only invite people you trust.',
             'Edits and deletions are kept in the group\'s history.',
             'Amounts are only as accurate as what members enter. Check entries before settling up. Currency conversions are estimates, for reference only.',
+            'Group admins can change a group\'s name, photo and currency. Changing the currency relabels every amount in the group; it does not convert them at an exchange rate.',
           ],
         },
       ],
