@@ -19,6 +19,7 @@ import { fonts, radius, shadows, space, springs, useColors } from '../theme';
 import { haptic } from './haptics';
 import { Icon, IconName } from './Icon';
 import { Tappable } from './Tappable';
+import { useDirection } from '../i18n';
 import { t, tk } from '../i18n/t';
 
 const META: Record<string, { icon: IconName; label: string }> = {
@@ -55,14 +56,16 @@ export function FloatingTabBar({ state, navigation, onAdd }: BottomTabBarProps &
   const [width, setWidth] = useState(0);
   const slot = width > 0 ? (width - PAD * 2) / state.routes.length : 0;
   const x = useSharedValue(0);
+  // Measured from the start edge; transforms don't mirror, so right-to-left moves the other way.
+  const sign = useDirection() === 'rtl' ? -1 : 1;
   const ready = slot > 0;
   useEffect(() => {
     if (!ready) {
       return;
     }
-    const target = PAD + state.index * slot + (slot - CIRCLE) / 2;
+    const target = sign * (PAD + state.index * slot + (slot - CIRCLE) / 2);
     x.value = x.value === 0 ? target : withSpring(target, springs.slide);
-  }, [ready, slot, state.index, x]);
+  }, [ready, slot, state.index, x, sign]);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const onAddRoute = state.routes[state.index]?.name === 'Add';
 
@@ -141,7 +144,7 @@ const styles = StyleSheet.create({
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 56 },
   // Sits behind the icon of the active tab, centred on the icon box.
   // Opacity keeps it a tint of the link colour rather than a solid fill.
-  pill: { position: 'absolute', left: 0, top: 4, width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, opacity: 0.14 },
+  pill: { position: 'absolute', start: 0, top: 4, width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, opacity: 0.14 },
   iconBox: { width: CIRCLE, height: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, lineHeight: 14 },
   add: {

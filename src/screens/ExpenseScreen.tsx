@@ -16,7 +16,7 @@ import { Amount, Approx, Banner, Body, Button, ErrorState, Loading, Avatar, Row,
 import { minTouch, radius, space, tabular, type, useColors } from '../theme';
 import { formatDay, nameMap, useGroup } from './groupData';
 import { showDialog } from '../ui/Dialog';
-import { t } from '../i18n';
+import { t, useDirection } from '../i18n';
 
 export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
   const { groupId, expenseId } = route.params;
@@ -149,6 +149,7 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
 /** The receipt photo; tap to see it full screen. */
 function Receipt({ path }: { path: string }) {
   const c = useColors();
+  const direction = useDirection();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -175,7 +176,7 @@ function Receipt({ path }: { path: string }) {
         )}
       </Pressable>
       <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
-        <View style={styles.viewer}>
+        <View style={[styles.viewer, { direction }]}>
           {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
           <Pressable onPress={() => setOpen(false)} style={styles.close} accessibilityRole="button" accessibilityLabel={t('Close receipt')} hitSlop={8}>
             <Icon name="close" color="#FFFFFF" size={24} />
@@ -190,5 +191,5 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   receipt: { width: '100%', aspectRatio: 3 / 4, maxHeight: 420, borderRadius: radius.md },
   viewer: { flex: 1, backgroundColor: '#000000' },
-  close: { position: 'absolute', top: 56, right: space.lg, width: minTouch, height: minTouch, borderRadius: minTouch / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF26' },
+  close: { position: 'absolute', top: 56, end: space.lg, width: minTouch, height: minTouch, borderRadius: minTouch / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF26' },
 });

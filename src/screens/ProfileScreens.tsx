@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
   headerText: { alignItems: 'center', gap: 2, alignSelf: 'stretch' },
   photoWrap: { width: 96, height: 96 },
   photoVeil: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000059', borderRadius: 48 },
-  photoBadge: { position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  photoBadge: { position: 'absolute', end: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   addLink: { minHeight: 32, justifyContent: 'center' },
   center: { textAlign: 'center' },
   editor: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md },
@@ -607,7 +607,7 @@ export function CurrencyPickerScreen({ navigation, route }: ScreenProps<'Currenc
         keyboardShouldPersistTaps="handled"
         initialNumToRender={20}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space['3xl'] }}
-        ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: c.border, marginLeft: space.lg }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: c.border, marginStart: space.lg }} />}
         ListEmptyComponent={<EmptyState title={t('No match')} body={t('Try a code like PKR or a name like Euro.')} />}
         renderItem={({ item }) => {
           const on = item.code === selected;

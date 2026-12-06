@@ -122,7 +122,6 @@ export function AuthScaffold({
               </Reveal>
             ))}
           </View>
-          <View style={styles.flex} />
           {footer ? <Reveal order={items.length + 2}>{footer}</Reveal> : null}
         </ScrollView>
       </SafeAreaView>

@@ -10,6 +10,7 @@ import { fonts, minTouch, radius, space, type, useColors } from '../theme';
 import { Banner, Button, EmptyState, TextField } from './components';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
+import { useDirection } from '../i18n';
 import { t } from '../i18n/t';
 
 export function PhoneForm({ initial, onSaved }: { initial: MyPhone | null; onSaved: (phone: MyPhone | null) => void }) {
@@ -107,6 +108,7 @@ function CountryPicker({ visible, selected, onClose, onPick }: {
   onPick: (country: Country) => void;
 }) {
   const c = useColors();
+  const direction = useDirection();
   const [q, setQ] = useState('');
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -121,7 +123,7 @@ function CountryPicker({ visible, selected, onClose, onPick }: {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={() => setQ('')}>
-      <View style={[styles.sheet, { backgroundColor: c.background }]}>
+      <View style={[styles.sheet, { backgroundColor: c.background, direction }]}>
         <View style={styles.sheetHead}>
           <Text style={[type.headline, { color: c.textPrimary }]} accessibilityRole="header">{t('Country code')}</Text>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Close')} hitSlop={10}>
@@ -189,7 +191,7 @@ const styles = StyleSheet.create({
   searchWrap: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   search: { borderRadius: radius.md, borderWidth: 1, minHeight: 48, paddingHorizontal: space.md },
   listPad: { paddingHorizontal: space.lg, paddingBottom: space['3xl'] },
-  sep: { height: 1, marginLeft: space.lg },
+  sep: { height: 1, marginStart: space.lg },
   item: { minHeight: minTouch + 8, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg },
   checkSlot: { width: 20 },
 });

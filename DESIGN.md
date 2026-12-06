@@ -82,7 +82,7 @@ Tagline: **Split Smart. Live Better.** The source of truth is the code under `sr
 
 ## Language (`src/i18n/`)
 - English is the source. Every UI string goes through `t('English text', {vars})`, `tn(count, one, other)` for plurals, or `tk()` for strings that are translated later. The English text is the key.
-- 30 languages are listed in `LANGUAGES`. Each locale in `src/i18n/locales/` loads only when it is chosen, and any missing key falls back to English. Arabic, Urdu and Persian switch the layout to right-to-left, which takes effect after a restart.
+- 30 languages are listed in `LANGUAGES`. Each locale in `src/i18n/locales/` loads only when it is chosen, and any missing key falls back to English. Arabic, Urdu and Persian switch the layout to right-to-left at once, with no restart: the native side always stays left-to-right, and the app root (plus each `Modal`, which renders outside it) sets `direction` from `useDirection()`. So use `start`/`end` (`marginStart`, `paddingEnd`, `start: 0`), never one-sided `left`/`right`, and flip the sign of any `translateX` that is measured from the start edge. The iOS system tab bar ignores `direction`, so `GlassTabs` lists its tabs backwards in right-to-left.
 - Keep `{placeholders}` and `[link]` brackets exactly as in English. User-entered names, groups and amounts are never translated.
 - After you add or change a string, run `node scripts/i18n-keys.js --check` (`-v` lists the gaps) and translate any missing keys.
 - Legal documents stay in English, and the Legal screen says so.

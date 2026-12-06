@@ -6,6 +6,7 @@ import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { fonts, minTouch, radius, shadows, space, type, useColors } from '../theme';
 import { haptic } from './haptics';
+import { useDirection } from '../i18n';
 import { t } from '../i18n/t';
 
 export type DialogButton = { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void };
@@ -25,6 +26,7 @@ export function showDialog(title: string, message?: string, buttons?: DialogButt
 
 export function DialogHost() {
   const c = useColors();
+  const direction = useDirection();
   const [queue, setQueue] = useState<Spec[]>([]);
   useEffect(() => {
     present = s => setQueue(q => [...q, s]);
@@ -65,7 +67,7 @@ export function DialogHost() {
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={() => cancel && close(cancel)}>
-      <Pressable style={[styles.backdrop, { backgroundColor: c.overlay }]} onPress={() => cancel && close(cancel)} accessible={false}>
+      <Pressable style={[styles.backdrop, { backgroundColor: c.overlay, direction }]} onPress={() => cancel && close(cancel)} accessible={false}>
         <Reanimated.View
           key={spec.title + (spec.message ?? '')}
           entering={ZoomIn.springify().damping(18).stiffness(260).mass(0.6)}

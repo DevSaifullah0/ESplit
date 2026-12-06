@@ -3,7 +3,6 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { ScreenProps } from '../navigation/types';
 import { LANGUAGES, t, useLanguage } from '../i18n';
 import { Row, Screen, Section } from '../ui/components';
-import { showDialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 import { haptic } from '../ui/haptics';
 import { space, type, useColors } from '../theme';
@@ -20,17 +19,9 @@ export function LanguageScreen({ navigation }: ScreenProps<'Language'>) {
     }
     haptic.selection();
     setBusy(code);
-    const restart = await setLanguage(code);
-    setBusy(null);
-    if (restart) {
-      showDialog(
-        t('Restart ESplit'),
-        t('Close ESplit and open it again to finish switching the layout direction.'),
-        [{ text: t('OK') }],
-      );
-    } else {
-      navigation.goBack();
-    }
+    // Back first: the app redraws in the new language from Settings, not from this list.
+    navigation.goBack();
+    await setLanguage(code);
   };
 
   return (
@@ -63,6 +54,6 @@ export function LanguageScreen({ navigation }: ScreenProps<'Language'>) {
 }
 
 const styles = StyleSheet.create({
-  check: { paddingLeft: space.sm },
+  check: { paddingStart: space.sm },
   note: { textAlign: 'center' },
 });

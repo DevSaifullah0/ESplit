@@ -4,9 +4,10 @@
 //
 // The choice is stored in the local kv table under "language". With nothing
 // stored, the phone's language is used when we have it. Right-to-left
-// languages flip the layout, which Android and iOS apply on the next launch.
+// languages flip the layout straight away: the native side stays left-to-right
+// and the app root sets `direction` (see useDirection), so no restart is needed.
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { I18nManager, NativeModules } from 'react-native';
+import { I18nManager } from 'react-native';
 import { getLocalDb } from '../data/localDb';
 
 import { setDictionary, type Dict } from './t';
@@ -106,10 +107,9 @@ function deviceLanguage(): string {
 
 type LanguageState = {
   language: string;
-  /** Switches language; resolves true when the app must restart to flip direction. */
-  setLanguage: (c: string) => Promise<boolean>;
+  setLanguage: (c: string) => Promise<void>;
 };
-const LanguageContext = createContext<LanguageState>({ language: 'en', setLanguage: async () => false });
+const LanguageContext = createContext<LanguageState>({ language: 'en', setLanguage: async () => {} });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setState] = useState<string | null>(null);
@@ -124,9 +124,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       } catch {}
       const c = saved && LANGUAGES.some(l => l.code === saved) ? saved : deviceLanguage();
       use(c);
-      const rtl = !!languageOf(c).rtl;
-      I18nManager.allowRTL(rtl);
-      I18nManager.forceRTL(rtl);
+      // Clears the native flip older versions stored; direction now comes from the root view.
+      I18nManager.allowRTL(false);
+      I18nManager.forceRTL(false);
       setState(c);
     })();
   }, []);
@@ -137,20 +137,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       const db = await getLocalDb();
       await db.execute('insert or replace into kv (key, value) values (?, ?)', [KEY, c]);
     } catch {}
-    // Always store the direction: a pending flip from an earlier pick (say Urdu,
-    // then English before restarting) must be overwritten, not left in place.
-    const rtl = !!languageOf(c).rtl;
-    I18nManager.allowRTL(rtl);
-    I18nManager.forceRTL(rtl);
-    const flip = I18nManager.isRTL !== rtl;
-    // Android reloads straight away so the whole app switches direction together;
-    // a half-flipped app is worse than a one-second reload.
-    if (flip && NativeModules.AppRestart) {
-      NativeModules.AppRestart.restart();
-      return false;
-    }
     setState(c);
-    return flip;
   }, []);
 
   // Nothing renders until the language is known, so text never flashes in English.
@@ -158,3 +145,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useLanguage = () => useContext(LanguageContext);
+
+/** Layout direction for the app root and for modals, which render outside it. */
+export const useDirection = (): 'ltr' | 'rtl' => (languageOf(useContext(LanguageContext).language).rtl ? 'rtl' : 'ltr');

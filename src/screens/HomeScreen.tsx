@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   // Same 44pt circle as the avatar beside it.
   bell: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   badge: {
-    position: 'absolute', top: -3, right: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2,
+    position: 'absolute', top: -3, end: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2,
     paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14 },

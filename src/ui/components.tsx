@@ -45,6 +45,7 @@ import { haptic } from './haptics';
 import { Tappable } from './Tappable';
 import { Icon, IconName } from './Icon';
 import { LogoMark } from './Logo';
+import { useDirection } from '../i18n';
 import { t } from '../i18n/t';
 
 /** Space the floating tab bar occupies above the home indicator. */
@@ -369,7 +370,7 @@ export function AvatarStack({ people, max = 4, size = 28, ring }: { people: { id
   return (
     <View style={styles.rowDir} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {shown.map((p, i) => (
-        <View key={p.id} style={{ marginLeft: i === 0 ? 0 : -size * 0.3 }}>
+        <View key={p.id} style={{ marginStart: i === 0 ? 0 : -size * 0.3 }}>
           <Avatar userId={p.id} name={p.name} size={size} ring={ring} />
         </View>
       ))}
@@ -377,7 +378,7 @@ export function AvatarStack({ people, max = 4, size = 28, ring }: { people: { id
         <View
           style={[
             styles.center,
-            { marginLeft: -size * 0.3, width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceMuted, borderWidth: 2, borderColor: ring },
+            { marginStart: -size * 0.3, width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceMuted, borderWidth: 2, borderColor: ring },
           ]}>
           <Text style={{ fontFamily: fonts.semibold, fontSize: size * 0.36, color: c.textSecondary }} allowFontScaling={false}>
             +{extra}
@@ -467,7 +468,7 @@ export function BalanceRail({
               styles.railFill,
               {
                 backgroundColor: net > 0n ? c.success : c.danger,
-                left: net > 0n ? '50%' : `${50 + frac * 46}%`,
+                start: net > 0n ? '50%' : `${50 + frac * 46}%`,
                 width: `${Math.abs(frac) * 46}%`,
                 transformOrigin: net > 0n ? 'left' : 'right',
               },
@@ -475,7 +476,7 @@ export function BalanceRail({
             ]}
           />
         ) : null}
-        <Reanimated.View style={[styles.railMarker, { left: `${50 + frac * 46}%` }, marker]}>
+        <Reanimated.View style={[styles.railMarker, { start: `${50 + frac * 46}%` }, marker]}>
           <Avatar userId={userId} name={name} size={28} departed={departed} ring={c.surface} />
         </Reanimated.View>
       </View>
@@ -705,11 +706,13 @@ export function Segmented<T extends string>({
   const [width, setWidth] = useState(0);
   const index = Math.max(0, options.findIndex(o => o.value === value));
   const seg = width > 0 ? (width - 6) / options.length : 0;
+  // Measured from the start edge; transforms don't mirror, so right-to-left moves the other way.
+  const step = useDirection() === 'rtl' ? -seg : seg;
   // The raised thumb slides to the chosen option instead of jumping.
-  const x = useSharedValue(index * seg);
+  const x = useSharedValue(index * step);
   useEffect(() => {
-    x.value = withSpring(index * seg, springs.slide);
-  }, [index, seg, x]);
+    x.value = withSpring(index * step, springs.slide);
+  }, [index, step, x]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View
@@ -946,7 +949,7 @@ export function Loading({ label = t('Loading') }: { label?: string }) {
       <Skeleton height={168} style={{ borderRadius: radius['2xl'] }} />
       <View style={styles.rowDir}>
         {[0, 1, 2, 3].map(i => (
-          <Skeleton key={i} height={92} width="23%" style={{ borderRadius: radius.lg, marginRight: i < 3 ? '2.66%' : 0 }} />
+          <Skeleton key={i} height={92} width="23%" style={{ borderRadius: radius.lg, marginEnd: i < 3 ? '2.66%' : 0 }} />
         ))}
       </View>
       <Skeleton height={18} width="40%" />
@@ -1019,11 +1022,11 @@ const styles = StyleSheet.create({
   cardPadded: { padding: space.lg },
   glass: { borderRadius: radius.xl, borderWidth: 1 },
   hero: { borderRadius: radius['2xl'], padding: space.xl, overflow: 'hidden', gap: space.md },
-  heroRule: { position: 'absolute', top: 0, left: space['2xl'], width: 36, height: 3, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
+  heroRule: { position: 'absolute', top: 0, start: space['2xl'], width: 36, height: 3, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm, marginHorizontal: space.xs, minHeight: 28 },
   sectionAction: { minHeight: minTouch, justifyContent: 'center' },
   sectionFooter: { marginHorizontal: space.xs, marginTop: space.sm },
-  hairline: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
+  hairline: { height: StyleSheet.hairlineWidth, marginStart: space.lg },
   row: { minHeight: minTouch + 12, paddingHorizontal: space.lg, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md },
   rowText: { flex: 1, gap: 2 },
   railRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
@@ -1031,9 +1034,9 @@ const styles = StyleSheet.create({
   railHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md, flexWrap: 'wrap' },
   railTrack: { height: 32, justifyContent: 'center' },
   railLine: { position: 'absolute', left: '4%', right: '4%', height: 4, borderRadius: 2 },
-  railZero: { position: 'absolute', left: '50%', width: 2, height: 16, marginLeft: -1, borderRadius: 1 },
+  railZero: { position: 'absolute', start: '50%', width: 2, height: 16, marginStart: -1, borderRadius: 1 },
   railFill: { position: 'absolute', height: 4, borderRadius: 2 },
-  railMarker: { position: 'absolute', marginLeft: -14 },
+  railMarker: { position: 'absolute', marginStart: -14 },
   legend: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingBottom: space.md },
   // Centred under the rail's zero line regardless of the side labels' widths.
   legendZero: { position: 'absolute', left: 0, right: 0, textAlign: 'center' },
@@ -1058,11 +1061,11 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, minHeight: 54 },
   fieldFocused: { borderWidth: 1.5 },
   fieldHalo: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 4, borderRadius: radius.md + 4 },
-  fieldIcon: { marginRight: space.md },
+  fieldIcon: { marginEnd: space.md },
   fieldInput: { flex: 1, paddingVertical: space.md },
   segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 3 },
   segment: { flex: 1, flexDirection: 'row', gap: space.xs, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
-  segmentThumb: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: radius.sm },
+  segmentThumb: { position: 'absolute', top: 3, bottom: 3, start: 3, borderRadius: radius.sm },
   skRow: { alignItems: 'center', gap: space.md },
   skLines: { gap: space.sm },
   chips: { gap: space.sm },
@@ -1079,7 +1082,7 @@ const styles = StyleSheet.create({
   tabHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: -space.sm },
   errorState: { flex: 1, padding: space['2xl'], gap: space.lg },
   errorActions: { alignSelf: 'stretch', gap: space.sm },
-  reveal: { minWidth: minTouch, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', marginRight: -space.sm },
+  reveal: { minWidth: minTouch, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', marginEnd: -space.sm },
 });
 
 /**

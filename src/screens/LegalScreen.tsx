@@ -49,5 +49,5 @@ const styles = StyleSheet.create({
   section: { gap: space.sm, marginTop: space.md },
   para: { lineHeight: 22 },
   list: { gap: space.xs },
-  item: { flexDirection: 'row', gap: space.sm, paddingLeft: space.xs },
+  item: { flexDirection: 'row', gap: space.sm, paddingStart: space.xs },
 });

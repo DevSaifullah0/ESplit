@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, StatusBar, View } from 'react-native';
+import { Linking, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
@@ -17,7 +17,7 @@ import { inviteCodeFromUrl } from './src/domain/invite';
 import { SyncProvider } from './src/state/sync';
 import { Backdrop } from './src/ui/components';
 import { DialogHost } from './src/ui/Dialog';
-import { LanguageProvider, languageOf, t, useLanguage } from './src/i18n';
+import { LanguageProvider, languageOf, t, useDirection, useLanguage } from './src/i18n';
 import { FloatingTabBar } from './src/ui/TabBar';
 import { haptic } from './src/ui/haptics';
 import { Splash } from './src/ui/Splash';
@@ -63,23 +63,30 @@ const backdrop = ({ children }: { children: React.ReactNode }) => <Backdrop>{chi
 // Android keeps the custom floating bar.
 function GlassTabs({ onAdd }: { onAdd: () => void }) {
   const c = useColors();
+  // The system tab bar keeps the app's native left-to-right layout, so right-to-left
+  // languages list the tabs backwards: Home ends up on the right, as it should.
+  const rtl = useDirection() === 'rtl';
+  const screens = [
+    <NativeTab.Screen key="Home" name="Home" component={HomeScreen} options={{ title: t('Home'), tabBarIcon: { type: 'sfSymbol', name: 'house.fill' } }} />,
+    <NativeTab.Screen key="Groups" name="Groups" component={GroupsScreen} options={{ title: t('Groups'), tabBarIcon: { type: 'sfSymbol', name: 'person.2.fill' } }} />,
+    <NativeTab.Screen
+      key="Add"
+      name="Add"
+      component={AddPlaceholder}
+      options={{ title: t('Add expense'), tabBarLabel: t('Add'), tabBarSelectionEnabled: false, tabBarIcon: { type: 'sfSymbol', name: 'plus.circle.fill' } }}
+      listeners={{
+        tabPress: () => {
+          haptic.tap();
+          onAdd();
+        },
+      }}
+    />,
+    <NativeTab.Screen key="Insights" name="Insights" component={InsightsScreen} options={{ title: t('Insights'), tabBarIcon: { type: 'sfSymbol', name: 'chart.bar.fill' } }} />,
+    <NativeTab.Screen key="Settings" name="Settings" component={SettingsScreen} options={{ title: t('Settings'), tabBarIcon: { type: 'sfSymbol', name: 'gearshape.fill' } }} />,
+  ];
   return (
-    <NativeTab.Navigator screenLayout={backdrop} screenOptions={{ tabBarActiveTintColor: c.link, overrideScrollViewContentInsetAdjustmentBehavior: false }}>
-      <NativeTab.Screen name="Home" component={HomeScreen} options={{ title: t('Home'), tabBarIcon: { type: 'sfSymbol', name: 'house.fill' } }} />
-      <NativeTab.Screen name="Groups" component={GroupsScreen} options={{ title: t('Groups'), tabBarIcon: { type: 'sfSymbol', name: 'person.2.fill' } }} />
-      <NativeTab.Screen
-        name="Add"
-        component={AddPlaceholder}
-        options={{ title: t('Add expense'), tabBarLabel: t('Add'), tabBarSelectionEnabled: false, tabBarIcon: { type: 'sfSymbol', name: 'plus.circle.fill' } }}
-        listeners={{
-          tabPress: () => {
-            haptic.tap();
-            onAdd();
-          },
-        }}
-      />
-      <NativeTab.Screen name="Insights" component={InsightsScreen} options={{ title: t('Insights'), tabBarIcon: { type: 'sfSymbol', name: 'chart.bar.fill' } }} />
-      <NativeTab.Screen name="Settings" component={SettingsScreen} options={{ title: t('Settings'), tabBarIcon: { type: 'sfSymbol', name: 'gearshape.fill' } }} />
+    <NativeTab.Navigator initialRouteName="Home" screenLayout={backdrop} screenOptions={{ tabBarActiveTintColor: c.link, overrideScrollViewContentInsetAdjustmentBehavior: false }}>
+      {rtl ? screens.reverse() : screens}
     </NativeTab.Navigator>
   );
 }
@@ -103,14 +110,25 @@ function Tabs() {
   );
 }
 
+// True once the app has started. Changing language remounts the navigator;
+// that must not replay the splash or wait on the prefs again.
+let launched = false;
+
 function RootNavigator() {
   const { ready, session, recovering } = useAuth();
   const c = useColors();
-  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [firstMount] = useState(!launched);
+  const [prefsLoaded, setPrefsLoaded] = useState(launched);
   useEffect(() => {
+    if (launched) {
+      return;
+    }
     loadOnboarded()
       .catch(() => false)
-      .finally(() => setPrefsLoaded(true));
+      .finally(() => {
+        launched = true;
+        setPrefsLoaded(true);
+      });
   }, []);
   useEffect(() => {
     // Anyone who has signed in has met the product; don't replay the intro after sign-out.
@@ -124,7 +142,7 @@ function RootNavigator() {
       {started ? <Screens signedIn={!!session && !recovering} /> : null}
       {started && session && !recovering ? <PushNotifications /> : null}
       <InviteLinks signedIn={!!(started && session && !recovering)} />
-      <Splash done={started} />
+      {firstMount ? <Splash done={started} /> : null}
     </View>
   );
 }
@@ -213,7 +231,8 @@ function Screens({ signedIn }: { signedIn: boolean }) {
     <Stack.Navigator screenLayout={backdrop} screenOptions={screenOptions} initialRouteName={signedIn ? 'Tabs' : isOnboarded() ? 'Welcome' : 'Onboarding'}>
       {!signedIn ? (
         <>
-          <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />
+          {/* Listed only until it has been seen: after sign-out the stack opens its first screen, which must be Welcome. */}
+          {!isOnboarded() && <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />}
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
           <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: t('Sign in'), headerShown: false }} />
           <Stack.Screen name="SignUp" component={SignUpScreen} options={{ title: t('Create account'), headerShown: false }} />
@@ -282,29 +301,34 @@ function Themed() {
         <SetupScreen problems={problems} />
       ) : (
         <ErrorBoundary>
-          <AuthProvider>
-            <SyncProvider>
-              <FxProvider>
-                <ToastProvider>
-                  <NavigationContainer
-                    key={language}
-                    direction={languageOf(language).rtl ? 'rtl' : 'ltr'}
-                    ref={navigationRef}
-                    theme={navTheme}
-                    initialState={navState.current}
-                    onStateChange={st => (navState.current = st)}>
-                    <RootNavigator />
-                  </NavigationContainer>
-                  <DialogHost />
-                </ToastProvider>
-              </FxProvider>
-            </SyncProvider>
-          </AuthProvider>
+          {/* Right-to-left languages flip here, at once. Modals set their own: they render outside this view. */}
+          <View style={languageOf(language).rtl ? root.rtl : root.ltr}>
+            <AuthProvider>
+              <SyncProvider>
+                <FxProvider>
+                  <ToastProvider>
+                    <NavigationContainer
+                      key={language}
+                      direction={languageOf(language).rtl ? 'rtl' : 'ltr'}
+                      ref={navigationRef}
+                      theme={navTheme}
+                      initialState={navState.current}
+                      onStateChange={st => (navState.current = st)}>
+                      <RootNavigator />
+                    </NavigationContainer>
+                    <DialogHost />
+                  </ToastProvider>
+                </FxProvider>
+              </SyncProvider>
+            </AuthProvider>
+          </View>
         </ErrorBoundary>
       )}
     </>
   );
 }
+
+const root = StyleSheet.create({ ltr: { flex: 1, direction: 'ltr' }, rtl: { flex: 1, direction: 'rtl' } });
 
 export default function App() {
   return (

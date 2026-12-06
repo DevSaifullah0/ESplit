@@ -8,7 +8,7 @@ import ReAnimated, { interpolate, useAnimatedStyle, useSharedValue, withSpring }
 import { minTouch, radius, shadows, springs, useColors, useTheme } from '../theme';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
-import { t } from '../i18n';
+import { t, useDirection } from '../i18n';
 
 const TRACK_W = 60;
 const TRACK_H = 34;
@@ -20,6 +20,8 @@ export function ThemeSwitch() {
   const c = useColors();
   const { scheme, setMode } = useTheme();
   const isDark = scheme === 'dark';
+  // Transforms don't mirror: in right-to-left the thumb travels the other way.
+  const travel = useDirection() === 'rtl' ? -TRAVEL : TRAVEL;
   // 0 = light, 1 = dark.
   const p = useSharedValue(isDark ? 1 : 0);
 
@@ -32,7 +34,7 @@ export function ThemeSwitch() {
     setMode(isDark ? 'light' : 'dark');
   };
 
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * TRAVEL }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * travel }] }));
   const sun = useAnimatedStyle(() => ({
     opacity: interpolate(p.value, [0, 0.6], [1, 0], 'clamp'),
     transform: [{ rotate: `${p.value * -90}deg` }, { scale: interpolate(p.value, [0, 1], [1, 0.6]) }],
@@ -76,8 +78,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   track: { width: TRACK_W, height: TRACK_H, borderRadius: radius.full, borderWidth: 1, padding: PAD, justifyContent: 'center' },
   end: { position: 'absolute', top: 0, bottom: 0, width: THUMB, alignItems: 'center', justifyContent: 'center', opacity: 0.55 },
-  left: { left: PAD },
-  right: { right: PAD },
+  left: { start: PAD },
+  right: { end: PAD },
   thumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, alignItems: 'center', justifyContent: 'center' },
   glyph: { position: 'absolute' },
 });
