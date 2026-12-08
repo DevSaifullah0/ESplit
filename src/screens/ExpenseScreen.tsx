@@ -2,17 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { receiptUrl, voidExpense } from '../data/api';
 import { categoryOf } from '../domain/categories';
-import { historyFloor } from '../domain/entitlements';
 import { toAppError } from '../domain/errors';
 import { formatMoney, toMinor } from '../domain/money';
 import type { ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { uuid } from '../state/ids';
 import { invalidate } from '../state/invalidate';
-import { usePremium } from '../state/premium';
 import { useSync } from '../state/sync';
 import { Icon } from '../ui/Icon';
-import { PremiumLock } from '../ui/Premium';
 import { Enter } from '../ui/Motion';
 import { useToast } from '../ui/Toast';
 import { Amount, Approx, Banner, Body, Button, ErrorState, Loading, Avatar, Row, Screen, Section, Tag } from '../ui/components';
@@ -31,27 +28,11 @@ export function ExpenseScreen({ navigation, route }: ScreenProps<'Expense'>) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [voidKey] = useState(uuid);
   const toast = useToast();
-  const premium = usePremium();
 
   if (loading && !data) {
     return <Loading label={t('Loading expense')} />;
   }
   const e = data?.expenses.find(x => x.id === expenseId);
-  if (data && !e && historyFloor(premium.ent, Date.now(), groupId)) {
-    // Older expenses are hidden on the Free plan (never deleted); offer the upgrade.
-    return (
-      <Screen>
-        <ErrorState
-          title={t('Expense not available')}
-          message={t('It may be older than the history the Free plan shows, or it was removed from this group.')}
-          onRetry={refresh}
-          secondaryLabel={t('Go back')}
-          onSecondary={() => navigation.goBack()}
-        />
-        <PremiumLock feature="history_unlimited" groupId={groupId} />
-      </Screen>
-    );
-  }
   if (!data || !e) {
     return (
       <ErrorState

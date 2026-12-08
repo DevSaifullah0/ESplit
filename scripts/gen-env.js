@@ -34,8 +34,6 @@ fs.writeFileSync(
     `  APP_ENV: ${pick('APP_ENV')},\n` +
     `  GOOGLE_WEB_CLIENT_ID: ${pick('GOOGLE_WEB_CLIENT_ID')},\n` +
     `  GOOGLE_IOS_CLIENT_ID: ${pick('GOOGLE_IOS_CLIENT_ID')},\n` +
-    `  REVENUECAT_ANDROID_API_KEY: ${pick('REVENUECAT_ANDROID_API_KEY')},\n` +
-    `  REVENUECAT_IOS_API_KEY: ${pick('REVENUECAT_IOS_API_KEY')},\n` +
     `};\n`,
 );
 if (!values.SUPABASE_URL || !values.SUPABASE_ANON_KEY) {

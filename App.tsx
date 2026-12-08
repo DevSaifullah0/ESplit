@@ -14,9 +14,6 @@ import { useStartAction } from './src/state/startAction';
 import { invalidate } from './src/state/invalidate';
 import { usePushNotifications, type PushTarget } from './src/state/push';
 import { inviteCodeFromUrl } from './src/domain/invite';
-import { PremiumProvider } from './src/state/premium';
-import { PaywallScreen } from './src/screens/PaywallScreen';
-import { SubscriptionScreen } from './src/screens/SubscriptionScreen';
 import { SyncProvider } from './src/state/sync';
 import { Backdrop } from './src/ui/components';
 import { DialogHost } from './src/ui/Dialog';
@@ -256,8 +253,6 @@ function Screens({ signedIn }: { signedIn: boolean }) {
           <Stack.Screen name="Activity" component={ActivityScreen} options={{ title: t('Activity') }} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('Notifications') }} />
           <Stack.Screen name="Language" component={LanguageScreen} options={{ title: t('Language') }} />
-          <Stack.Screen name="Paywall" component={PaywallScreen} options={{ title: t('ESplit Premium'), presentation: 'modal' }} />
-          <Stack.Screen name="Subscription" component={SubscriptionScreen} options={{ title: t('Premium') }} />
           <Stack.Group screenOptions={{ presentation: 'modal' }}>
             <Stack.Screen name="CreateGroup" component={CreateGroupScreen} options={{ title: t('New group') }} />
             <Stack.Screen name="JoinGroup" component={JoinGroupScreen} options={{ title: t('Join a group') }} />
@@ -310,7 +305,6 @@ function Themed() {
           <View style={languageOf(language).rtl ? root.rtl : root.ltr}>
             <AuthProvider>
               <SyncProvider>
-                <PremiumProvider>
                 <FxProvider>
                   <ToastProvider>
                     <NavigationContainer
@@ -325,7 +319,6 @@ function Themed() {
                     <DialogHost />
                   </ToastProvider>
                 </FxProvider>
-                </PremiumProvider>
               </SyncProvider>
             </AuthProvider>
           </View>

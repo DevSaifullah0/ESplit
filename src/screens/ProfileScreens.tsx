@@ -10,7 +10,6 @@ import type { RootStackParamList, ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { notificationsEnabled } from '../state/push';
 import { useResource } from '../state/useResource';
-import { usePremium } from '../state/premium';
 import { useSync } from '../state/sync';
 import { EmailForm, PasswordForm } from '../ui/AccountForms';
 import { useToast } from '../ui/Toast';
@@ -34,7 +33,6 @@ export function SettingsScreen() {
   const c = useColors();
   const { profile, userId, session, refreshProfile, signOut } = useAuth();
   const { items } = useSync();
-  const premium = usePremium();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
   const { language } = useLanguage();
@@ -122,20 +120,6 @@ export function SettingsScreen() {
         </Section>
       </Enter>
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
-
-      <Enter index={1}>
-        <Section>
-          <Row
-            title={t('ESplit Premium')}
-            subtitle={premium.source === 'subscription' ? t('Active')
-              : premium.source === 'trial' ? tn(premium.trialDaysLeft, 'Free trial: {count} day left', 'Free trial: {count} days left')
-              : t('Free plan')}
-            left={<Icon name="bolt" color={c.accent} size={22} />}
-            onPress={() => nav.navigate('Subscription')}
-            chevron
-          />
-        </Section>
-      </Enter>
 
       <Enter index={1}>
         <Section title={t('Preferences')}>
