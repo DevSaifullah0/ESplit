@@ -431,3 +431,14 @@ enabled = true
 # Called by the database (pg_net) with a shared secret header, not a user JWT.
 [functions.notify-expense]
 verify_jwt = false
+
+# RevenueCat calls this with the shared Authorization header, not a user JWT.
+[functions.revenuecat-webhook]
+verify_jwt = false
+
+[functions.sync-subscription]
+verify_jwt = true
+
+[functions.export-report]
+verify_jwt = true
+static_files = ["./functions/export-report/fonts/*.ttf"]

@@ -17,7 +17,10 @@ import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { toHome, useFx } from '../state/fx';
 import { useResource } from '../state/useResource';
-import { Avatar, Banner, Card, Chips, EmptyState, ErrorState, GradientCard, Loading, Row, SectionHeader, TabScreen } from '../ui/components';
+import { Avatar, Banner, Button, Card, Chips, EmptyState, ErrorState, GradientCard, Loading, Row, SectionHeader, TabScreen } from '../ui/components';
+import { useOpenPaywall } from '../ui/Premium';
+import { useExport } from '../ui/useExport';
+import { usePremium } from '../state/premium';
 import { Icon, IconName } from '../ui/Icon';
 import { Enter } from '../ui/Motion';
 import { fonts, radius, space, tabular, type, useColors } from '../theme';
@@ -199,7 +202,14 @@ export function InsightsScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { userId } = useAuth();
   const fx = useFx();
-  const [range, setRange] = useState<Range>('6');
+  const [picked, setPicked] = useState<Range>('6');
+  const premium = usePremium();
+  const openPaywall = useOpenPaywall();
+  const exporter = useExport({ title: t('My expenses') });
+  // 6 and 12 months are Premium; the free plan keeps the 3-month view.
+  const extended = premium.can('insights_extended');
+  const range: Range = extended ? picked : '3';
+  const setRange = (r: Range) => (r === '3' || extended ? setPicked(r) : openPaywall('insights_extended'));
   // Always fetch a full year (plus the month before) so switching ranges is instant and works offline.
   const since = rangeStart(13);
   const res = useResource(`insights:${since}`, () => fetchInsightExpenses(since));
@@ -260,7 +270,12 @@ export function InsightsScreen() {
           <SettleList title={t('You owe')} rows={transfers.filter(x => x.direction === 'out')} nameOf={personOf} groupOf={groupNameOf} onOpen={settle} />
         </Enter>
       ) : null}
-      <Chips label={t('Time range')} value={range} options={RANGES.map(r => ({ ...r, label: t(r.label) }))} onChange={setRange} />
+      <Chips
+        label={t('Time range')}
+        value={range}
+        options={RANGES.map(r => ({ ...r, label: t(r.label), icon: r.value !== '3' && !extended ? ('lock' as const) : undefined }))}
+        onChange={setRange}
+      />
       {s?.skipped.length ? (
         <Banner
           icon="offline"
@@ -332,6 +347,14 @@ export function InsightsScreen() {
             </Enter>
           ) : null}
 
+          <Button
+            label={t('Export my expenses')}
+            kind="secondary"
+            icon={exporter.allowed ? 'share' : 'lock'}
+            busy={exporter.busy}
+            onPress={exporter.start}
+            accessibilityHint={exporter.allowed ? t('CSV or PDF of your share of every expense') : t('Part of ESplit Premium')}
+          />
           <Text style={[type.footnote, { color: c.textSecondary }]}>
             {t('Your share of each expense, whoever paid.')}
             {s.converted ? ` ${t('Other currencies ≈ {currency} at market rate.', { currency: cur })}` : ''}

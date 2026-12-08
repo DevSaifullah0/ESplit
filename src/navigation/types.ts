@@ -1,4 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { Feature } from '../domain/entitlements';
 
 export type CurrencyTarget = 'CreateGroup' | 'GroupSettings' | 'Settings';
 
@@ -34,6 +35,10 @@ export type RootStackParamList = {
   Language: undefined;
   /** Choose a group before adding an expense or recording a payment. */
   PickGroup: { action: 'expense' | 'settle' };
+  /** ESplit Premium plans. `feature` explains what was locked; `groupId` buys Group Premium for that group. */
+  Paywall: { feature?: Feature; groupId?: string; plan?: 'individual' | 'group' } | undefined;
+  /** Your plan, renewal, restore and manage. */
+  Subscription: undefined;
 };
 
 export type TabParamList = {

@@ -3,6 +3,7 @@ import { ActionSheetIOS, Image, KeyboardAvoidingView, Platform, Pressable, Scrol
 import { receiptUrl, updateExpense, uploadReceipt } from '../data/api';
 import { CATEGORIES, CategoryId, guessCategory } from '../domain/categories';
 import { currencySymbol, getCurrency } from '../domain/currencies';
+import { receiptsLeft } from '../domain/entitlements';
 import { toAppError } from '../domain/errors';
 import { amountProblem, formatMoney, minorToInput, parseAmount, toMinor } from '../domain/money';
 import { checkCustomSplit, equalSplit, Share } from '../domain/split';
@@ -12,10 +13,12 @@ import { useUnsavedChanges } from '../navigation/useUnsavedChanges';
 import { useAuth } from '../state/auth';
 import { localDate, uuid } from '../state/ids';
 import { invalidate } from '../state/invalidate';
+import { track, usePremium } from '../state/premium';
 import { useSync } from '../state/sync';
 import type { ExpensePayload } from '../sync/outbox';
 import { haptic } from '../ui/haptics';
 import { pickPhoto } from '../ui/pickPhoto';
+import { useOpenPaywall } from '../ui/Premium';
 import { DateField } from '../ui/DateField';
 import { Enter } from '../ui/Motion';
 import { Tappable } from '../ui/Tappable';
@@ -444,6 +447,15 @@ function ReceiptField({ groupId, path, onChange, online }: { groupId: string; pa
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const premium = usePremium();
+  const openPaywall = useOpenPaywall();
+  const left = premium.ent ? receiptsLeft(premium.ent, Date.now(), groupId) : null;
+
+  const limitReached = () => {
+    track('premium_feature_locked', { feature: 'receipts_plus', source: 'receipt_limit' });
+    setProblem(t("You've used this month's receipt uploads."));
+    openPaywall('receipts_plus', groupId);
+  };
 
   useEffect(() => {
     let live = true;
@@ -471,8 +483,16 @@ function ReceiptField({ groupId, path, onChange, online }: { groupId: string; pa
       const next = await uploadReceipt(groupId, picked.base64);
       onChange(next);
       haptic.success();
+      premium.refresh().catch(() => {});
     } catch (e) {
-      setProblem(toAppError(e).userMessage);
+      const err = toAppError(e);
+      // A member is only refused by the storage policy when the monthly allowance is used up.
+      if (err.code === 'INSUFFICIENT_PERMISSION' || err.code === 'RECEIPT_LIMIT') {
+        premium.refresh().catch(() => {});
+        limitReached();
+      } else {
+        setProblem(err.userMessage);
+      }
     } finally {
       setBusy(false);
     }
@@ -481,6 +501,10 @@ function ReceiptField({ groupId, path, onChange, online }: { groupId: string; pa
   const choose = () => {
     if (!online) {
       setProblem(t('Adding a receipt needs a connection.'));
+      return;
+    }
+    if (left === 0) {
+      limitReached();
       return;
     }
     if (Platform.OS === 'ios') {
@@ -522,6 +546,11 @@ function ReceiptField({ groupId, path, onChange, online }: { groupId: string; pa
       ) : (
         <Button label={t('Add receipt photo')} kind="secondary" icon="receipt" busy={busy} onPress={choose} />
       )}
+      {!problem && left !== null && left <= 3 ? (
+        <Text style={[type.footnote, { color: c.textSecondary }]}>
+          {left === 0 ? t("You've used this month's receipt uploads.") : t('{count} receipt photos left this month', { count: left })}
+        </Text>
+      ) : null}
       {problem ? (
         <Text style={[type.footnote, { color: c.danger }]} accessibilityLiveRegion="polite">
           {problem}
