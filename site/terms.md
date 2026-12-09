@@ -5,7 +5,7 @@ permalink: /terms/
 
 # ESplit Terms of Service
 
-**Effective date:** 7 December 2026
+**Effective date:** 9 December 2026
 
 ESplit is provided by Saifullah Shaikh, an individual developer in Pakistan ("we", "us"). Contact: saifullahshaikh634@gmail.com.
 
@@ -38,9 +38,17 @@ Don't use ESplit to break the law, harass people, add other people's personal da
 
 You own what you enter. You let us store, process and show it to your group members only as needed to run ESplit.
 
-## 6. Price
+## 6. Price and ESplit Premium
 
-ESplit is free. If we ever add paid features, we will tell you the price before you are charged anything.
+ESplit is free to use. Creating and editing expenses, splitting, balances, settling up, groups and light and dark mode are never charged for.
+
+ESplit Premium is optional. Individual Premium adds features to your own account in every group. Group Premium is paid by one admin of a group and adds group features for everyone in that group while it is active and the admin is still a member; it does not give anyone Individual Premium.
+
+- The price, currency and billing period are shown before you buy, as set by Google Play or the App Store for your country.
+- Subscriptions are billed by Google Play or the App Store and renew automatically until you cancel. Cancel at least 24 hours before renewal in your store account; you keep Premium until the end of the period you paid for.
+- Refunds are handled by the store under its own refund policy. A refunded subscription ends straight away.
+- On the free plan, a group's expense list shows recent months only. Older expenses are not deleted and always count in balances; Premium shows them again.
+- When Premium ends, your account returns to the free plan. Nothing you entered is deleted.
 
 ## 7. Ending your account
 

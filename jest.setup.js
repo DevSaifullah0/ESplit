@@ -26,3 +26,20 @@ jest.mock('@react-native-firebase/messaging', () => ({
   onTokenRefresh: () => () => {},
   setBackgroundMessageHandler: jest.fn(),
 }));
+// RevenueCat has no Jest runtime. Tests that need purchases mock it themselves.
+jest.mock('react-native-purchases', () => ({
+  __esModule: true,
+  default: {
+    configure: jest.fn(),
+    logIn: jest.fn(async () => ({})),
+    logOut: jest.fn(async () => ({})),
+    getOfferings: jest.fn(async () => ({ current: null })),
+    purchasePackage: jest.fn(),
+    restorePurchases: jest.fn(async () => ({})),
+    getCustomerInfo: jest.fn(async () => ({ managementURL: null })),
+  },
+  PURCHASES_ERROR_CODE: {
+    PURCHASE_CANCELLED_ERROR: '1', STORE_PROBLEM_ERROR: '2', PURCHASE_NOT_ALLOWED_ERROR: '3',
+    NETWORK_ERROR: '10', PAYMENT_PENDING_ERROR: '20',
+  },
+}));

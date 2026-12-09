@@ -27,6 +27,13 @@ export const ERROR_MESSAGES = {
   NETWORK: tk("You're offline or the server can't be reached."),
   SERVER_UNAVAILABLE: tk("We couldn't connect to ESplit. Please try again shortly."),
   RATE_LIMITED: tk('Too many attempts. Wait a minute and try again.'),
+  PREMIUM_REQUIRED: tk('This is part of ESplit Premium.'),
+  GROUP_ALREADY_PREMIUM: tk('This group already has Group Premium from another member.'),
+  RECEIPT_LIMIT: tk("You've used this month's receipt uploads."),
+  PURCHASES_UNAVAILABLE: tk("Purchases aren't available on this device right now."),
+  PURCHASE_CANCELLED: tk('Purchase cancelled. You have not been charged.'),
+  PURCHASE_PENDING: tk("Your purchase is pending. Premium starts once the store confirms the payment."),
+  PURCHASE_FAILED: tk("The purchase didn't go through. You have not been charged."),
   UNKNOWN: tk('Something went wrong. Please try again.'),
 } as const;
 
@@ -39,6 +46,7 @@ const PERMANENT: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   'CURRENCY_MISMATCH', 'CURRENCY_LOCKED', 'IDEMPOTENCY_CONFLICT', 'STALE_VERSION',
   'EXPENSE_VOIDED', 'SAME_USER', 'ALREADY_REVERSED', 'CANNOT_REVERSE_REVERSAL',
   'GROUP_ARCHIVED', 'INVITE_INVALID', 'LAST_ADMIN', 'BALANCE_NOT_SETTLED', 'NOT_FOUND',
+  'PREMIUM_REQUIRED', 'GROUP_ALREADY_PREMIUM', 'RECEIPT_LIMIT', 'PURCHASES_UNAVAILABLE', 'PURCHASE_CANCELLED',
 ]);
 
 export class AppError extends Error {

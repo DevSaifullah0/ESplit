@@ -1,4 +1,4 @@
-import { analyze, Convert, InsightInput, rangeStart, totalsByCurrency } from '../src/domain/insights';
+import { analyze, analyzeGroup, Convert, groupCurrencies, InsightInput, rangeStart, totalsByCurrency } from '../src/domain/insights';
 import { categoryOf, guessCategory } from '../src/domain/categories';
 
 const ME = 'me';
@@ -113,5 +113,54 @@ describe('guessCategory', () => {
   it('treats unknown or missing as Other', () => {
     expect(categoryOf(null).id).toBe('other');
     expect(categoryOf('nope').id).toBe('other');
+  });
+});
+
+describe('analyzeGroup', () => {
+  const rows = [
+    row({ id: 'a', paid_by: 'ana', amount_minor: 3000, expense_date: '2026-12-02', category: 'food' }),
+    row({ id: 'b', paid_by: 'bo', amount_minor: 1000, expense_date: '2026-11-10', category: 'travel' }),
+    row({ id: 'c', paid_by: 'ana', amount_minor: 500, expense_date: '2026-03-01' }), // outside 6 months
+    row({ id: 'd', group_id: 'g2', amount_minor: 9999 }), // another group
+  ];
+  it('totals whole expenses for one group within the range', () => {
+    const g = analyzeGroup(rows, 'g1', 6, 'USD', NOW);
+    expect(g.total).toBe(4000n);
+    expect(g.count).toBe(2);
+    expect(g.months).toHaveLength(6);
+    expect(g.months[5].share).toBe(3000n);
+    expect(g.payers).toEqual([{ userId: 'ana', share: 3000n }, { userId: 'bo', share: 1000n }]);
+    expect(g.categories.map(c => c.category)).toEqual(['food', 'travel']);
+    expect(g.top[0].id).toBe('a');
+  });
+  it('3 and 12 months', () => {
+    expect(analyzeGroup(rows, 'g1', 3, 'USD', NOW).total).toBe(4000n);
+    expect(analyzeGroup(rows, 'g1', 12, 'USD', NOW).total).toBe(4500n);
+  });
+  it('another group is never counted', () => expect(groupCurrencies(rows, 'g2', 12, NOW)).toEqual([{ currency: 'USD', total: 9999n, count: 1 }]));
+});
+
+describe('group insights with several currencies', () => {
+  const mixed = [
+    row({ id: 'p1', paid_by: 'ana', amount_minor: 1000000, currency: 'PKR', expense_date: '2026-12-03', category: 'food' }),
+    row({ id: 'p2', paid_by: 'bo', amount_minor: 250000, currency: 'PKR', expense_date: '2026-11-03', category: 'food' }),
+    row({ id: 'u1', paid_by: 'bo', amount_minor: 5000, currency: 'USD', expense_date: '2026-12-05', category: 'travel' }),
+  ];
+  it('keeps a separate total per currency (PKR 10,000 + USD 50 is never 10,050)', () => {
+    expect(groupCurrencies(mixed, 'g1', 6, NOW)).toEqual([
+      { currency: 'PKR', total: 1250000n, count: 2 },
+      { currency: 'USD', total: 5000n, count: 1 },
+    ]);
+  });
+  it('each breakdown covers one currency only', () => {
+    const pkr = analyzeGroup(mixed, 'g1', 6, 'PKR', NOW);
+    expect(pkr.total).toBe(1250000n);
+    expect(pkr.months[5].share).toBe(1000000n);
+    expect(pkr.categories).toEqual([{ category: 'food', share: 1250000n }]);
+    expect(pkr.payers).toEqual([{ userId: 'ana', share: 1000000n }, { userId: 'bo', share: 250000n }]);
+    expect(pkr.top.every(x => x.currency === 'PKR')).toBe(true);
+    const usd = analyzeGroup(mixed, 'g1', 6, 'USD', NOW);
+    expect(usd.total).toBe(5000n);
+    expect(usd.payers).toEqual([{ userId: 'bo', share: 5000n }]);
   });
 });

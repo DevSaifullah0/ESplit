@@ -10,6 +10,10 @@ import { useAuth } from '../state/auth';
 import { useRateNote } from '../state/fx';
 import { usePager } from '../state/usePager';
 import { useSync } from '../state/sync';
+import { usePremium } from '../state/premium';
+import { historyFloor } from '../domain/entitlements';
+import { PremiumLock } from '../ui/Premium';
+import { useExport } from '../ui/useExport';
 import { GroupAvatar } from '../ui/GroupAvatar';
 import { Icon } from '../ui/Icon';
 import { Enter } from '../ui/Motion';
@@ -92,6 +96,23 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     },
     groupId,
   );
+  const premium = usePremium();
+  const exporter = useExport({ groupId, title: data ? t('{group} report', { group: data.group.name }) : undefined });
+  const fullHistory = premium.can('history_unlimited', groupId);
+  // Older expenses exist but aren't readable on the free plan when the server's
+  // totals are larger than what the (fully loaded) list adds up to.
+  const hiddenHistory = useMemo(() => {
+    if (fullHistory || !data || data.moreExpenses || pager.more) {
+      return false;
+    }
+    const seen = new Map<string, bigint>();
+    for (const e of pager.items) {
+      if (!e.deleted_at) {
+        seen.set(e.currency, (seen.get(e.currency) ?? 0n) + toMinor(e.amount_minor));
+      }
+    }
+    return (data.expenseAmounts ?? []).some(a => toMinor(a.amount_minor) > (seen.get(a.currency) ?? 0n));
+  }, [fullHistory, data, pager.items, pager.more]);
 
   if (loading && !data) {
     return <Loading label={t('Loading group')} />;
@@ -197,6 +218,20 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           ))}
           <RailLegend />
           <Row
+            title={t('Group insights')}
+            subtitle={premium.can('insights_group', groupId) ? t('Spending by month, category and who paid') : t('Part of Premium')}
+            left={<Icon name={premium.can('insights_group', groupId) ? 'chart' : 'lock'} color={premium.can('insights_group', groupId) ? c.link : c.textSecondary} size={22} />}
+            onPress={() => navigation.navigate('GroupInsights', { groupId })}
+            chevron
+          />
+          <Row
+            title={t('Group report')}
+            subtitle={exporter.allowed ? t('Expenses, payments and balances as CSV or PDF') : t('Part of Premium')}
+            left={<Icon name={exporter.allowed ? 'list' : 'lock'} color={exporter.allowed ? c.link : c.textSecondary} size={22} />}
+            onPress={exporter.busy ? undefined : exporter.start}
+            chevron
+          />
+          <Row
             title={t('Settlement history')}
             subtitle={settlements.length ? t('{count} recorded', { count: settlements.length }) : t('None yet')}
             onPress={() => navigation.navigate('Settlements', { groupId })}
@@ -205,7 +240,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         </Section>
       </Enter>
 
-      {expenses.length === 0 && pendingExpenses.length === 0 ? (
+      {expenses.length === 0 && pendingExpenses.length === 0 && hiddenHistory ? null : expenses.length === 0 && pendingExpenses.length === 0 ? (
         activeCount < 2 ? (
           <EmptyState title={t('Invite your group')} body={t('Add people to start splitting.')}>
             <Button label={t('Invite members')} icon="users" onPress={() => navigation.navigate('Members', { groupId })} />
@@ -276,6 +311,16 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         </Section>
       )}
       {expenses.length ? <LoadMore {...pager} label={t('expenses')} /> : null}
+      {hiddenHistory ? (
+        <View style={{ gap: space.sm }}>
+          <Text style={[type.footnote, { color: c.textSecondary }]}>
+            {t('Expenses before {date} aren\'t shown on the free plan. Nothing is deleted: they still count in every balance and total, and Group Premium shows them all.', {
+              date: formatDay(historyFloor(premium.ent, Date.now(), groupId) ?? ''),
+            })}
+          </Text>
+          <PremiumLock feature="history_unlimited" groupId={groupId} compact />
+        </View>
+      ) : null}
     </Screen>
   );
 }

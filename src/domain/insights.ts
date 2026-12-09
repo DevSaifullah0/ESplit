@@ -198,3 +198,96 @@ export function totalsByCurrency(groups: BalanceGroup[]): Totals[] {
   return [...map.values()].sort((a, b) => (abs(b) > abs(a) ? 1 : abs(b) < abs(a) ? -1 : 0));
 }
 
+
+export type PayerBucket = { userId: string; share: bigint };
+export type CurrencyTotal = { currency: string; total: bigint; count: number };
+export type GroupInsights = {
+  currency: string;
+  /** Everything the group spent in the range, in `currency` only. */
+  total: bigint;
+  count: number;
+  months: MonthBucket[];
+  monthlyAverage: bigint;
+  categories: CategoryBucket[];
+  /** Who paid, biggest first. */
+  payers: PayerBucket[];
+  top: TopExpense[];
+};
+
+const inGroupRange = (r: InsightInput, groupId: string, start: string) => r.group_id === groupId && r.expense_date >= start;
+
+/**
+ * What one group spent in each currency over the last `months` months. Amounts
+ * in different currencies are never added together: each gets its own total.
+ * Most-used currency first.
+ */
+export function groupCurrencies(rows: InsightInput[], groupId: string, months: number, now = new Date()): CurrencyTotal[] {
+  const start = rangeStart(months, now);
+  const by = new Map<string, CurrencyTotal>();
+  for (const r of rows) {
+    if (!inGroupRange(r, groupId, start)) {
+      continue;
+    }
+    const c = by.get(r.currency) ?? { currency: r.currency, total: 0n, count: 0 };
+    c.total += toMinor(r.amount_minor);
+    c.count += 1;
+    by.set(r.currency, c);
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency));
+}
+
+/**
+ * What one group spent over the last `months` months in one currency (whole
+ * expenses, not the viewer's share). Expenses in other currencies are left out,
+ * not converted, so every figure is exact.
+ */
+export function analyzeGroup(rows: InsightInput[], groupId: string, months: number, currency: string, now = new Date()): GroupInsights {
+  const start = rangeStart(months, now);
+  const buckets: MonthBucket[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    buckets.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: monthShort(d.getMonth()), share: 0n });
+  }
+  const byKey = new Map(buckets.map(b => [b.key, b]));
+  const byCategory = new Map<string, bigint>();
+  const byPayer = new Map<string, bigint>();
+  const top: TopExpense[] = [];
+  let total = 0n;
+  let count = 0;
+  for (const r of rows) {
+    if (!inGroupRange(r, groupId, start) || r.currency !== currency) {
+      continue;
+    }
+    const v = toMinor(r.amount_minor);
+    count += 1;
+    total += v;
+    const b = byKey.get(r.expense_date.slice(0, 7));
+    if (b) {
+      b.share += v;
+    }
+    const cat = r.category ?? 'other';
+    byCategory.set(cat, (byCategory.get(cat) ?? 0n) + v);
+    byPayer.set(r.paid_by, (byPayer.get(r.paid_by) ?? 0n) + v);
+    top.push({
+      id: r.id ?? `${r.group_id}-${r.expense_date}-${top.length}`,
+      groupId: r.group_id,
+      title: r.title ?? 'Expense',
+      date: r.expense_date,
+      share: v,
+      amount: v,
+      currency: r.currency,
+    });
+  }
+  const ranked = <K extends string>(m: Map<string, bigint>, key: K) =>
+    [...m.entries()].filter(([, v]) => v > 0n).map(([k, v]) => ({ [key]: k, share: v }) as Record<K, string> & { share: bigint }).sort(byShareDesc);
+  return {
+    currency,
+    total,
+    count,
+    months: buckets,
+    monthlyAverage: total / BigInt(Math.max(months, 1)),
+    categories: ranked(byCategory, 'category'),
+    payers: ranked(byPayer, 'userId'),
+    top: top.sort(byShareDesc).slice(0, 5),
+  };
+}

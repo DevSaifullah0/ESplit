@@ -92,6 +92,7 @@ export type GroupBundle = {
   /** True when older expenses exist beyond `expenses`; load them with fetchGroupExpenses. */
   moreExpenses: boolean;
   /** Every live expense's amount, for totals that must not depend on paging. */
+  /** Spent per currency over all live expenses (one row per currency; not limited by the history window). */
   expenseAmounts: { amount_minor: number; currency: string }[];
   settlements: Settlement[];
   balances: Balance[];
@@ -241,8 +242,10 @@ export async function fetchGroupBundle(groupId: string, withExpenseId?: string):
         .eq('group_id', groupId),
     ),
     fetchGroupExpenses(groupId, 0),
-    run<{ amount_minor: number; currency: string }[]>(
-      db.from('expenses').select('amount_minor, currency').eq('group_id', groupId).is('deleted_at', null),
+    // Totals per currency over every live expense, from the server: a free plan
+    // reads recent history only, but totals always count everything.
+    rpc<{ currency: string; spent_minor: number }[]>('get_group_spent', { p_group_id: groupId }).then(rows =>
+      rows.map(r => ({ amount_minor: r.spent_minor, currency: r.currency })),
     ),
     run<Settlement[]>(
       db.from('settlements').select('*').eq('group_id', groupId).order('settled_at', { ascending: false }).limit(500),
@@ -315,6 +318,20 @@ export async function fetchInsightExpenses(sinceDate: string): Promise<InsightEx
       .gte('expense_date', sinceDate)
       .order('expense_date', { ascending: false })
       .limit(2000),
+  );
+}
+
+/** One group's expenses since a date, for Group insights. The server returns only what the reader's plan allows. */
+export async function fetchGroupInsightExpenses(groupId: string, sinceDate: string): Promise<InsightExpense[]> {
+  return run<InsightExpense[]>(
+    supabase()
+      .from('expenses')
+      .select('id, group_id, title, paid_by, amount_minor, currency, expense_date, category, splits:expense_splits(user_id, share_minor)')
+      .eq('group_id', groupId)
+      .is('deleted_at', null)
+      .gte('expense_date', sinceDate)
+      .order('expense_date', { ascending: false })
+      .limit(5000),
   );
 }
 

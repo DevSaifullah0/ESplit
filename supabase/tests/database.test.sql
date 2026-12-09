@@ -590,5 +590,248 @@ insert into auth.users (id, email, raw_user_meta_data) values
 select tests.eq((select display_name from public.profiles where id = '16161616-0000-0000-0000-000000000016'), 'Omar Khan', 'Google full name becomes the profile name');
 select tests.eq((select display_name from public.profiles where id = '17171717-0000-0000-0000-000000000017'), 'Pia', 'falls back to name');
 
+\echo '--- premium: trial, history window and totals'
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e1e1e1e1-0000-0000-0000-000000000001', 'pam@example.com', '{"display_name":"Pam"}'),
+  ('e2e2e2e2-0000-0000-0000-000000000002', 'quin@example.com', '{"display_name":"Quin"}'),
+  ('e3e3e3e3-0000-0000-0000-000000000003', 'rae@example.com', '{"display_name":"Rae"}'),
+  ('e4e4e4e4-0000-0000-0000-000000000004', 'sol@example.com', '{"display_name":"Sol"}');
+select tests.login('e1e1e1e1-0000-0000-0000-000000000001');
+insert into tests.ctx select 'prem', (public.create_group('Flat', null, 'USD', gen_random_uuid())->>'id')::uuid;
+create temporary table pinv as select public.create_group_invite((select v from tests.ctx where k='prem'))->>'token' as token;
+grant select on pinv to authenticated;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select public.join_group((select token from pinv));
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select public.join_group((select token from pinv));
+select tests.login('e1e1e1e1-0000-0000-0000-000000000001');
+select public.create_expense((select v from tests.ctx where k='prem'), 'Old rent', null, 9000, 'USD',
+  'e1e1e1e1-0000-0000-0000-000000000001', (current_date - interval '2 years')::date,
+  '[{"user_id":"e1e1e1e1-0000-0000-0000-000000000001","share_minor":4500},{"user_id":"e2e2e2e2-0000-0000-0000-000000000002","share_minor":4500}]',
+  gen_random_uuid());
+select public.create_expense((select v from tests.ctx where k='prem'), 'Milk', null, 300, 'USD',
+  'e1e1e1e1-0000-0000-0000-000000000001', current_date,
+  '[{"user_id":"e1e1e1e1-0000-0000-0000-000000000001","share_minor":150},{"user_id":"e2e2e2e2-0000-0000-0000-000000000002","share_minor":150}]',
+  gen_random_uuid());
+
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq(public.get_my_entitlements()->>'individual_source', null::text, 'no trial by default: new accounts are free');
+reset role;
+select tests.eq((select trial_days from public.premium_config), 0, 'trial off by default');
+select tests.eq((select free_history_months from public.premium_config), 3, 'free history defaults to 3 months');
+update public.premium_config set trial_days = 14;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq(public.get_my_entitlements()->>'individual_source', 'trial', 'with a trial configured, new accounts start in it');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 2::bigint, 'trial sees all history');
+
+reset role;
+update public.premium_config set trial_days = 0;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq(public.get_my_entitlements()->>'individual_source', null::text, 'trial over: free');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 1::bigint, 'free sees recent history only');
+select tests.eq((select count(*) from public.expense_splits s join public.expenses e on e.id = s.expense_id
+                  where e.group_id = (select v from tests.ctx where k='prem')), 2::bigint, 'splits of hidden expenses are hidden too');
+select tests.eq((select spent_minor from public.get_group_spent((select v from tests.ctx where k='prem'))), 9300::bigint, 'total spent still counts everything');
+select tests.eq((select net_minor from public.get_group_balances((select v from tests.ctx where k='prem'))
+                  where user_id = 'e2e2e2e2-0000-0000-0000-000000000002'), -4650::bigint, 'balances still count hidden expenses');
+select tests.eq((public.get_my_entitlements()->'limits'->>'free_history_months')::int, 3, 'limits are reported');
+
+\echo '--- premium: clients cannot grant themselves anything'
+select tests.expect_error($$insert into public.subscriptions (user_id, product_id, entitlement, store, status, synced_at)
+  values (auth.uid(), 'esplit_individual:monthly', 'individual', 'play_store', 'active', now())$$, '#42501', 'no direct subscription insert');
+select tests.expect_error($$update public.premium_config set trial_days = 365$$, '#42501', 'no config edits');
+select tests.expect_error($$select public.premium_apply_subscriber(auth.uid(), '[]'::jsonb, now())$$, '#42501', 'clients cannot apply subscriber state');
+select tests.expect_error($$select public.premium_record_webhook('e', 'TEST', null)$$, '#42501', 'clients cannot log webhooks');
+select tests.expect_error($$select * from public.analytics_events$$, '#42501', 'clients cannot read analytics');
+select tests.expect_error($$select * from public.premium_webhook_events$$, '#42501', 'clients cannot read webhook log');
+
+\echo '--- premium: subscriber state from RevenueCat'
+reset role;
+set role service_role;
+select tests.eq((public.premium_apply_subscriber('e2e2e2e2-0000-0000-0000-000000000002',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:monthly','store','play_store',
+    'period_type','NORMAL','purchased_at',now() - interval '1 day','expires_at',now() + interval '29 days')),
+  now())->>'applied')::int, 1, 'active subscription applied');
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq(public.get_my_entitlements()->>'individual_source', 'subscription', 'paid user is premium');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 2::bigint, 'premium sees all history');
+select tests.eq((select status from public.subscriptions), 'active', 'status active');
+select tests.eq((select will_renew from public.subscriptions), true, 'renews');
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select tests.eq((select count(*) from public.subscriptions), 0::bigint, 'others cannot see my subscription');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 1::bigint, 'premium is per account, not shared');
+
+reset role;
+set role service_role;
+-- An older snapshot arriving late must not undo a newer one.
+select tests.eq((public.premium_apply_subscriber('e2e2e2e2-0000-0000-0000-000000000002',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:monthly','store','play_store',
+    'expires_at',now() - interval '1 day')), now() - interval '1 hour')->>'applied')::int, 0, 'stale snapshot ignored');
+-- Cancelled: keeps access until the period ends, will not renew.
+select public.premium_apply_subscriber('e2e2e2e2-0000-0000-0000-000000000002',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:monthly','store','play_store',
+    'expires_at',now() + interval '10 days','unsubscribe_detected_at',now())), now());
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((select status from public.subscriptions), 'cancelled', 'cancelled status');
+select tests.eq((select will_renew from public.subscriptions), false, 'cancelled does not renew');
+select tests.eq(public.get_my_entitlements()->>'individual_source', 'subscription', 'cancelled keeps access until expiry');
+reset role;
+set role service_role;
+-- Billing problem inside the store grace period: access continues.
+select public.premium_apply_subscriber('e2e2e2e2-0000-0000-0000-000000000002',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:monthly','store','play_store',
+    'expires_at',now() - interval '1 hour','grace_expires_at',now() + interval '3 days',
+    'billing_issue_detected_at',now())), now() + interval '1 second');
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((select status from public.subscriptions), 'grace_period', 'grace period status');
+select tests.eq(public.get_my_entitlements()->>'individual_source', 'subscription', 'grace period keeps access');
+reset role;
+set role service_role;
+select public.premium_apply_subscriber('e2e2e2e2-0000-0000-0000-000000000002',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:monthly','store','play_store',
+    'expires_at',now() - interval '1 hour')), now() + interval '2 seconds');
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((select status from public.subscriptions), 'expired', 'expired status');
+select tests.eq(public.get_my_entitlements()->>'individual_source', null::text, 'expired: back to free');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 1::bigint, 'expired: history narrows again');
+select tests.eq((select spent_minor from public.get_group_spent((select v from tests.ctx where k='prem'))), 9300::bigint, 'expired: no data lost');
+reset role;
+set role service_role;
+select public.premium_apply_subscriber('e2e2e2e2-0000-0000-0000-000000000002',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:monthly','store','play_store',
+    'expires_at',now() + interval '20 days','refunded_at',now())), now() + interval '3 seconds');
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((select status from public.subscriptions), 'refunded', 'refunded status');
+select tests.eq(public.get_my_entitlements()->>'individual_source', null::text, 'refunded: no access');
+reset role;
+set role service_role;
+select public.premium_apply_subscriber('e3e3e3e3-0000-0000-0000-000000000003',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_individual:yearly','store','play_store','is_sandbox',true,
+    'expires_at',now() + interval '1 year')), now());
+select tests.eq(public.premium_apply_subscriber('e3e3e3e3-0000-0000-0000-000000000003',
+  jsonb_build_array(jsonb_build_object('product_id','made_up_product','expires_at',now() + interval '1 year')), now())->'skipped',
+  '["made_up_product"]'::jsonb, 'unknown products are skipped');
+select tests.eq((public.premium_apply_subscriber(gen_random_uuid(), '[]'::jsonb, now())->>'unknown_user')::boolean, true, 'unknown users are reported');
+reset role;
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select tests.eq(public.get_my_entitlements()->>'individual_source', null::text, 'sandbox purchases do not count in production');
+reset role;
+update public.premium_config set allow_sandbox = true;
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select tests.eq(public.get_my_entitlements()->>'individual_source', 'subscription', 'sandbox counts when allowed');
+reset role;
+update public.premium_config set allow_sandbox = false;
+
+\echo '--- premium: webhook deliveries are processed once'
+set role service_role;
+select tests.eq(public.premium_record_webhook('evt-1', 'RENEWAL', 'e2e2e2e2-0000-0000-0000-000000000002'), true, 'first delivery is new');
+select public.premium_finish_webhook('evt-1');
+select tests.eq(public.premium_record_webhook('evt-1', 'RENEWAL', 'e2e2e2e2-0000-0000-0000-000000000002'), false, 'duplicate delivery is ignored');
+select tests.eq(public.premium_record_webhook('evt-2', 'RENEWAL', null), true, 'second event');
+select public.premium_finish_webhook('evt-2', 'RevenueCat unreachable');
+select tests.eq(public.premium_record_webhook('evt-2', 'RENEWAL', null), true, 'a failed event is processed again on retry');
+select public.premium_finish_webhook('evt-2');
+select tests.eq(public.premium_record_webhook('evt-2', 'RENEWAL', null), false, 'then it counts as done');
+reset role;
+select tests.eq((select processed_at is not null and error is null from public.premium_webhook_events where event_id = 'evt-1'), true, 'marked processed');
+
+\echo '--- premium: Group Premium'
+set role service_role;
+select public.premium_apply_subscriber('e1e1e1e1-0000-0000-0000-000000000001',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_group:monthly','store','play_store',
+    'expires_at',now() + interval '30 days')), now());
+select public.premium_apply_subscriber('e3e3e3e3-0000-0000-0000-000000000003',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_group:monthly','store','play_store',
+    'expires_at',now() + interval '30 days')), now());
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.expect_error($$select public.assign_group_premium((select v from tests.ctx where k='prem'))$$, 'INSUFFICIENT_PERMISSION', 'members cannot assign');
+select tests.login('e4e4e4e4-0000-0000-0000-000000000004');
+select tests.expect_error($$select public.get_group_premium((select v from tests.ctx where k='prem'))$$, 'NOT_GROUP_MEMBER', 'outsiders cannot read group premium');
+select tests.login('e1e1e1e1-0000-0000-0000-000000000001');
+select tests.eq((public.assign_group_premium((select v from tests.ctx where k='prem'))->>'active')::boolean, true, 'admin assigns group premium');
+select tests.eq((public.assign_group_premium((select v from tests.ctx where k='prem'))->>'active')::boolean, true, 'assigning again is harmless');
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 2::bigint, 'every member gets group history');
+select tests.eq(public.get_my_entitlements()->'premium_groups', jsonb_build_array((select v from tests.ctx where k='prem')), 'members see the premium group');
+select tests.eq(public.get_my_entitlements()->>'individual_source', null::text, 'group premium is not individual premium');
+select tests.eq((public.get_group_premium((select v from tests.ctx where k='prem'))->>'purchased_by_me')::boolean, false, 'not the buyer');
+reset role;
+update public.group_members set role = 'admin' where user_id = 'e3e3e3e3-0000-0000-0000-000000000003';
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select tests.expect_error($$select public.assign_group_premium((select v from tests.ctx where k='prem'))$$, 'GROUP_ALREADY_PREMIUM', 'nobody pays twice for one group');
+select tests.expect_error($$select public.unassign_group_premium((select v from tests.ctx where k='prem'))$$, 'NOT_FOUND', 'only the buyer can remove it');
+-- The buyer leaving ends Group Premium for that group.
+reset role;
+update public.group_members set status = 'left' where user_id = 'e1e1e1e1-0000-0000-0000-000000000001';
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((public.get_group_premium((select v from tests.ctx where k='prem'))->>'active')::boolean, false, 'ends when the buyer leaves');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 1::bigint, 'history narrows after it ends');
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select tests.eq((public.assign_group_premium((select v from tests.ctx where k='prem'))->>'purchased_by_me')::boolean, true, 'another admin can then cover the group');
+reset role;
+select tests.eq((select count(*) from public.group_premium where group_id = (select v from tests.ctx where k='prem')), 1::bigint, 'one assignment per group');
+-- The admin's subscription expiring ends Group Premium for every member; nothing is deleted.
+set role service_role;
+select public.premium_apply_subscriber('e3e3e3e3-0000-0000-0000-000000000003',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_group:monthly','store','play_store',
+    'expires_at',now() - interval '1 day')), now() + interval '5 seconds');
+reset role;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((public.get_group_premium((select v from tests.ctx where k='prem'))->>'active')::boolean, false, 'group premium expires for members');
+select tests.eq(public.get_my_entitlements()->'premium_groups', '[]'::jsonb, 'expired group is no longer premium');
+select tests.eq((select spent_minor from public.get_group_spent((select v from tests.ctx where k='prem'))), 9300::bigint, 'group expiry loses no data');
+set role service_role;
+select public.premium_apply_subscriber('e3e3e3e3-0000-0000-0000-000000000003',
+  jsonb_build_array(jsonb_build_object('product_id','esplit_group:monthly','store','play_store',
+    'expires_at',now() + interval '30 days')), now() + interval '6 seconds');
+reset role;
+update public.group_members set status = 'active' where user_id = 'e1e1e1e1-0000-0000-0000-000000000001';
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+select public.unassign_group_premium((select v from tests.ctx where k='prem'));
+select tests.eq((public.get_group_premium((select v from tests.ctx where k='prem'))->>'active')::boolean, false, 'buyer can remove it');
+
+\echo '--- premium: exports are checked on the server'
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.expect_error($$select public.get_export_data((select v from tests.ctx where k='prem'))$$, 'PREMIUM_REQUIRED', 'free member cannot export a group');
+select tests.expect_error($$select public.get_export_data()$$, 'PREMIUM_REQUIRED', 'free user cannot export personal data');
+select tests.login('e4e4e4e4-0000-0000-0000-000000000004');
+select tests.expect_error($$select public.get_export_data((select v from tests.ctx where k='prem'))$$, 'NOT_GROUP_MEMBER', 'outsiders cannot export');
+select tests.login('e1e1e1e1-0000-0000-0000-000000000001');
+select public.assign_group_premium((select v from tests.ctx where k='prem'));
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq(jsonb_array_length(public.get_export_data((select v from tests.ctx where k='prem'))->'expenses'), 2, 'group premium: full group export for members');
+select tests.eq(jsonb_array_length(public.get_export_data((select v from tests.ctx where k='prem'), current_date - 30, current_date)->'expenses'), 1, 'date range applies');
+select tests.expect_error($$select public.get_export_data((select v from tests.ctx where k='prem'), current_date, current_date - 1)$$, 'INVALID_INPUT', 'range must be in order');
+select tests.expect_error($$select public.get_export_data()$$, 'PREMIUM_REQUIRED', 'group premium does not unlock personal export');
+select tests.login('e1e1e1e1-0000-0000-0000-000000000001');
+select public.unassign_group_premium((select v from tests.ctx where k='prem'));
+reset role;
+update public.premium_config set trial_days = 14;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((public.get_export_data()->'expenses'->0->>'my_share_minor')::int, 4500, 'trial: personal export has my share');
+reset role;
+update public.premium_config set trial_days = 0;
+select tests.login('e3e3e3e3-0000-0000-0000-000000000003');
+
+\echo '--- premium: analytics events'
+select public.track_event('paywall_viewed', '{"source":"insights","plan":"individual"}', 'android', '1.0');
+select tests.expect_error($$select public.track_event('made_up', '{}')$$, 'INVALID_INPUT', 'unknown event');
+select tests.expect_error($$select public.track_event('paywall_viewed', '{"Amount":5}')$$, 'INVALID_INPUT', 'bad property key');
+select tests.expect_error($$select public.track_event('paywall_viewed', '{"x":{"nested":1}}')$$, 'INVALID_INPUT', 'nested property');
+select tests.login(null);
+select tests.expect_error($$select public.track_event('paywall_viewed')$$, '#42501', 'anon cannot track');
+reset role;
+select tests.eq((select count(*) from public.analytics_events), 1::bigint, 'one event stored');
+update public.profiles set deleted_at = now() where id = (select user_id from public.analytics_events limit 1);
+select tests.eq((select count(*) from public.analytics_events), 0::bigint, 'deleting an account erases its analytics events');
+update public.premium_config set trial_days = 14;
+
 reset role;
 \echo 'ALL DATABASE TESTS PASSED'

@@ -7,7 +7,7 @@ export type LegalSection = { heading: string; blocks: LegalBlock[] };
 export type LegalDoc = { title: string; effective: string; intro: LegalBlock[]; sections: LegalSection[] };
 
 export const SUPPORT_EMAIL = 'saifullahshaikh634@gmail.com';
-const EFFECTIVE = '7 December 2026';
+const EFFECTIVE = '9 December 2026';
 
 export const privacyPolicy: LegalDoc = {
   title: 'Privacy Policy',
@@ -30,6 +30,8 @@ export const privacyPolicy: LegalDoc = {
             'Groups, expenses, splits, payments and notes you enter: this is the service. Everyone in a group can see that group\'s entries.',
             'Group photos and receipt photos (optional): shown only to members of that group. ESplit asks for camera or photo access only when you choose to add one.',
             'A notification token: an ID from Google Firebase that lets us send notifications to your phone. It is removed when you sign out or delete your account.',
+            'If you subscribe to ESplit Premium: your plan, its start, renewal and end dates, and the store you bought it in. Payment is handled by Google Play or the App Store; we never see your card or bank details.',
+            'Premium screen events: when you open the Premium screen, start or finish a purchase, or reach a Premium limit, we record what happened with your account ID, so we can see whether Premium works for people. These records never include amounts, names or expense details, and are erased when you delete your account.',
           ],
         },
       ],
@@ -48,7 +50,7 @@ export const privacyPolicy: LegalDoc = {
     },
     {
       heading: 'What we don\'t collect',
-      blocks: ['No location, no advertising IDs, no analytics or tracking tools, no payment or bank details, and no crash reports.'],
+      blocks: ['No location, no advertising IDs, no third-party analytics or tracking tools, no payment card or bank details, and no crash reports.'],
     },
     {
       heading: 'Services we use',
@@ -58,6 +60,7 @@ export const privacyPolicy: LegalDoc = {
             'Supabase stores your account, group data and photos, on servers in Mumbai, India, and sends sign-in and verification emails.',
             'Google Sign-In, if you choose Continue with Google.',
             'Google Firebase Cloud Messaging delivers notifications.',
+            'RevenueCat (USA) processes Premium subscriptions bought in Google Play or the App Store. It receives your ESplit account ID and the store\'s records of your purchases, and tells us your current plan.',
             'open.er-api.com provides exchange rates for the approximate conversions in the app. The app sends only a currency code, though like any web request it sees your IP address.',
             'Your email app, if you tap Contact support.',
           ],
@@ -75,6 +78,7 @@ export const privacyPolicy: LegalDoc = {
       heading: 'How long we keep data',
       blocks: [
         'We keep your data while your account exists. Expenses and payments are a shared record: when someone edits or deletes an entry, the history is kept so the group can see what changed.',
+        'A report you export (CSV or PDF) is stored privately behind a link that works for 10 minutes, and is deleted when you make your next report. Subscription records are kept as long as the law requires for billing.',
       ],
     },
     {
@@ -165,8 +169,20 @@ export const termsOfService: LegalDoc = {
       blocks: ['You own what you enter. You let us store, process and show it to your group members only as needed to run ESplit.'],
     },
     {
-      heading: '6. Price',
-      blocks: ['ESplit is free. If we ever add paid features, we will tell you the price before you are charged anything.'],
+      heading: '6. Price and ESplit Premium',
+      blocks: [
+        'ESplit is free to use. Creating and editing expenses, splitting, balances, settling up, groups and light and dark mode are never charged for.',
+        'ESplit Premium is optional. Individual Premium adds features to your own account in every group. Group Premium is paid by one admin of a group and adds group features for everyone in that group while it is active and the admin is still a member; it does not give anyone Individual Premium.',
+        {
+          list: [
+            'The price, currency and billing period are shown before you buy, as set by Google Play or the App Store for your country.',
+            'Subscriptions are billed by Google Play or the App Store and renew automatically until you cancel. Cancel at least 24 hours before renewal in your store account; you keep Premium until the end of the period you paid for.',
+            'Refunds are handled by the store under its own refund policy. A refunded subscription ends straight away.',
+            'On the free plan, a group\'s expense list shows recent months only. Older expenses are not deleted and always count in balances; Premium shows them again.',
+            'When Premium ends, your account returns to the free plan. Nothing you entered is deleted.',
+          ],
+        },
+      ],
     },
     {
       heading: '7. Ending your account',

@@ -5,7 +5,7 @@ permalink: /privacy/
 
 # ESplit Privacy Policy
 
-**Effective date:** 7 December 2026
+**Effective date:** 9 December 2026
 
 ESplit is made by Saifullah Shaikh, an individual developer in Pakistan ("we", "us"). Questions about your data: saifullahshaikh634@gmail.com.
 
@@ -21,6 +21,8 @@ ESplit helps friends record shared expenses and see who owes whom. It does not m
 - Groups, expenses, splits, payments and notes you enter: this is the service. Everyone in a group can see that group's entries.
 - Group photos and receipt photos (optional): shown only to members of that group. ESplit asks for camera or photo access only when you choose to add one.
 - A notification token: an ID from Google Firebase that lets us send notifications to your phone. It is removed when you sign out or delete your account.
+- If you subscribe to ESplit Premium: your plan, its start, renewal and end dates, and the store you bought it in. Payment is handled by Google Play or the App Store; we never see your card or bank details.
+- Premium screen events: when you open the Premium screen, start or finish a purchase, or reach a Premium limit, we record what happened with your account ID, so we can see whether Premium works for people. These records never include amounts, names or expense details, and are erased when you delete your account.
 
 ## Your contacts
 
@@ -32,13 +34,14 @@ When someone adds an expense to one of your groups, or records a payment that in
 
 ## What we don't collect
 
-No location, no advertising IDs, no analytics or tracking tools, no payment or bank details, and no crash reports.
+No location, no advertising IDs, no third-party analytics or tracking tools, no payment card or bank details, and no crash reports.
 
 ## Services we use
 
 - Supabase stores your account, group data and photos, on servers in Mumbai, India, and sends sign-in and verification emails.
 - Google Sign-In, if you choose Continue with Google.
 - Google Firebase Cloud Messaging delivers notifications.
+- RevenueCat (USA) processes Premium subscriptions bought in Google Play or the App Store. It receives your ESplit account ID and the store's records of your purchases, and tells us your current plan.
 - open.er-api.com provides exchange rates for the approximate conversions in the app. The app sends only a currency code, though like any web request it sees your IP address.
 - Your email app, if you tap Contact support.
 
@@ -51,6 +54,8 @@ ESplit keeps a copy of your groups and any entries waiting to sync, so it works 
 ## How long we keep data
 
 We keep your data while your account exists. Expenses and payments are a shared record: when someone edits or deletes an entry, the history is kept so the group can see what changed.
+
+A report you export (CSV or PDF) is stored privately behind a link that works for 10 minutes, and is deleted when you make your next report. Subscription records are kept as long as the law requires for billing.
 
 ## Deleting your account
 

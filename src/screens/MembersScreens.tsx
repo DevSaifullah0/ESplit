@@ -10,6 +10,7 @@ import type { ScreenProps } from '../navigation/types';
 import { useUnsavedChanges } from '../navigation/useUnsavedChanges';
 import { useSync } from '../state/sync';
 import { useToast } from '../ui/Toast';
+import { GroupPremiumSection } from '../ui/GroupPremiumSection';
 import { useAuth } from '../state/auth';
 import { invalidate } from '../state/invalidate';
 import { useResource } from '../state/useResource';
@@ -295,7 +296,8 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
   }
   const amAdmin = !!data.members.find(m => m.user_id === userId && m.status === 'active' && m.role === 'admin');
   const archived = !!data.group.archived_at;
-  const moneyRecorded = data.expenses.length > 0 || data.settlements.length > 0;
+  // expenseAmounts counts every expense; the visible list may be limited to recent history.
+  const moneyRecorded = (data.expenseAmounts ?? data.expenses).length > 0 || data.settlements.length > 0;
   const editable = amAdmin && !archived;
   const nameError = !name.trim() ? t('Enter a group name.') : null;
 
@@ -341,6 +343,12 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
         />
       ) : null}
       {!archived ? <MuteRow groupId={groupId} /> : null}
+      <GroupPremiumSection
+        groupId={groupId}
+        amAdmin={amAdmin}
+        archived={archived}
+        nameOf={id => data.members.find(m => m.user_id === id)?.profile?.display_name ?? t('a member')}
+      />
       {editable ? (
         <Section title={t('Danger zone')} footer={t('Makes the group read-only. History is kept.')}>
           <View style={{ padding: space.lg }}>
