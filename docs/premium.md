@@ -1,5 +1,13 @@
 # ESplit Premium: setup and operations
 
+> **Premium is currently switched off.** Every feature is free for everyone and the
+> Premium screens are hidden. To turn it on, do both:
+> 1. `src/config/premium.ts` → `PREMIUM_ENABLED = true`, then ship a new build.
+> 2. Supabase SQL: `update public.premium_config set premium_enabled = true;`
+>
+> Turn the server switch on only once most users run the new build, or older
+> builds will lose features without any way to buy Premium.
+
 ESplit is free to use for splitting and settling up. Premium adds features on top. This guide covers what the code needs and the manual setup in the stores, RevenueCat and Supabase.
 
 ## Plans and rules

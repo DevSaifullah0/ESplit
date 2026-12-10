@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { PREMIUM_ENABLED } from '../config/premium';
 import type { Feature } from '../domain/entitlements';
 import type { RootStackParamList } from '../navigation/types';
 import { track, usePremium } from '../state/premium';
@@ -51,6 +52,9 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export function useOpenPaywall() {
   const nav = useNavigation<Nav>();
   return (feature?: Feature, groupId?: string, plan?: 'individual' | 'group') => {
+    if (!PREMIUM_ENABLED) {
+      return;
+    }
     track('upgrade_clicked', { feature: feature ?? 'none', plan: plan ?? 'any' });
     nav.navigate('Paywall', { feature, groupId, plan });
   };

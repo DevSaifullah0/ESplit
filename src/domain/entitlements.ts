@@ -7,6 +7,8 @@
 // re-checked against the device clock, so going offline can't stretch a plan,
 // and a cache that is too old (or from the future) counts as free.
 
+import { PREMIUM_ENABLED } from '../config/premium';
+
 export type PlanEntitlement = 'individual' | 'group';
 export type BillingPeriod = 'monthly' | 'yearly';
 export type SubscriptionStatus = 'active' | 'cancelled' | 'grace_period' | 'billing_issue' | 'paused' | 'expired' | 'refunded';
@@ -106,7 +108,7 @@ export function groupPremium(e: Entitlements | null, groupId: string | undefined
 
 /** Whether a feature is available (pass the group for group features). */
 export function canUse(feature: Feature, e: Entitlements | null, now: number, groupId?: string): boolean {
-  if (individualSource(e, now)) {
+  if (!PREMIUM_ENABLED || individualSource(e, now)) {
     return true;
   }
   return FEATURES[feature] === 'group' && groupPremium(e, groupId, now);

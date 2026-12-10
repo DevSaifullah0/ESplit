@@ -592,6 +592,8 @@ select tests.eq((select display_name from public.profiles where id = '17171717-0
 
 \echo '--- premium: trial, history window and totals'
 reset role;
+select tests.eq((select premium_enabled from public.premium_config), false, 'premium is switched off by default');
+update public.premium_config set premium_enabled = true;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('e1e1e1e1-0000-0000-0000-000000000001', 'pam@example.com', '{"display_name":"Pam"}'),
   ('e2e2e2e2-0000-0000-0000-000000000002', 'quin@example.com', '{"display_name":"Quin"}'),
@@ -832,6 +834,13 @@ select tests.eq((select count(*) from public.analytics_events), 1::bigint, 'one 
 update public.profiles set deleted_at = now() where id = (select user_id from public.analytics_events limit 1);
 select tests.eq((select count(*) from public.analytics_events), 0::bigint, 'deleting an account erases its analytics events');
 update public.premium_config set trial_days = 14;
+
+\echo '--- premium: switched off, everything is free'
+update public.premium_config set trial_days = 0, premium_enabled = false;
+select tests.login('e2e2e2e2-0000-0000-0000-000000000002');
+select tests.eq((select count(*) from public.expenses where group_id = (select v from tests.ctx where k='prem')), 2::bigint, 'switch off: free accounts see all history');
+select tests.eq((public.get_export_data()->'expenses'->0->>'my_share_minor')::int, 4500, 'switch off: personal export is free');
+select tests.eq(jsonb_array_length(public.get_export_data((select v from tests.ctx where k='prem'))->'expenses'), 2, 'switch off: group export is free');
 
 reset role;
 \echo 'ALL DATABASE TESTS PASSED'

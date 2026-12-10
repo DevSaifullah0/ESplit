@@ -1,3 +1,6 @@
+// These tests cover Premium switched on; premium-off.test.ts covers it switched off.
+jest.mock('../src/config/premium', () => ({ PREMIUM_ENABLED: true }));
+
 import {
   cacheUsable, canUse, CachedEntitlements, currentSubscription, Entitlements, groupPremium, historyFloor,
   FEATURES, individualSource, receiptsLeft, SubscriptionInfo, trialDaysLeft,

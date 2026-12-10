@@ -10,6 +10,7 @@ import type { ScreenProps } from '../navigation/types';
 import { useUnsavedChanges } from '../navigation/useUnsavedChanges';
 import { useSync } from '../state/sync';
 import { useToast } from '../ui/Toast';
+import { PREMIUM_ENABLED } from '../config/premium';
 import { GroupPremiumSection } from '../ui/GroupPremiumSection';
 import { useAuth } from '../state/auth';
 import { invalidate } from '../state/invalidate';
@@ -343,12 +344,14 @@ export function GroupSettingsScreen({ navigation, route }: ScreenProps<'GroupSet
         />
       ) : null}
       {!archived ? <MuteRow groupId={groupId} /> : null}
-      <GroupPremiumSection
-        groupId={groupId}
-        amAdmin={amAdmin}
-        archived={archived}
-        nameOf={id => data.members.find(m => m.user_id === id)?.profile?.display_name ?? t('a member')}
-      />
+      {PREMIUM_ENABLED ? (
+        <GroupPremiumSection
+          groupId={groupId}
+          amAdmin={amAdmin}
+          archived={archived}
+          nameOf={id => data.members.find(m => m.user_id === id)?.profile?.display_name ?? t('a member')}
+        />
+      ) : null}
       {editable ? (
         <Section title={t('Danger zone')} footer={t('Makes the group read-only. History is kept.')}>
           <View style={{ padding: space.lg }}>

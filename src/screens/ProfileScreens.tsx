@@ -10,6 +10,7 @@ import type { RootStackParamList, ScreenProps } from '../navigation/types';
 import { useAuth } from '../state/auth';
 import { notificationsEnabled } from '../state/push';
 import { useResource } from '../state/useResource';
+import { PREMIUM_ENABLED } from '../config/premium';
 import { usePremium } from '../state/premium';
 import { useSync } from '../state/sync';
 import { EmailForm, PasswordForm } from '../ui/AccountForms';
@@ -123,6 +124,7 @@ export function SettingsScreen() {
       </Enter>
       {error ? <Banner icon="alert" tone="error" text={error} /> : null}
 
+      {PREMIUM_ENABLED ? (
       <Enter index={1}>
         <Section>
           <Row
@@ -136,6 +138,7 @@ export function SettingsScreen() {
           />
         </Section>
       </Enter>
+      ) : null}
 
       <Enter index={1}>
         <Section title={t('Preferences')}>
